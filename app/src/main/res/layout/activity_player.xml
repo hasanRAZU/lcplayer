@@ -1,0 +1,268 @@
+
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/playerRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center_horizontal"
+    android:background="@color/lc_background"
+    android:paddingStart="24dp"
+    android:paddingEnd="24dp">
+
+    <!-- Header -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="60dp"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/btnBack"
+            android:layout_width="45dp"
+            android:layout_height="45dp"
+            android:gravity="center"
+            android:text="‹"
+            android:textSize="34sp"
+            android:textColor="@color/lc_text_primary"
+            android:clickable="true"
+            android:focusable="true"/>
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="NOW PLAYING"
+            android:textColor="@color/lc_text_secondary"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.15"/>
+
+        <View
+            android:layout_width="45dp"
+            android:layout_height="45dp"/>
+
+    </LinearLayout>
+
+    <Space
+        android:layout_width="match_parent"
+        android:layout_height="24dp"/>
+
+    <!-- Artwork -->
+    <com.google.android.material.card.MaterialCardView
+        android:layout_width="250dp"
+        android:layout_height="250dp"
+        app:cardCornerRadius="28dp"
+        app:cardElevation="0dp"
+        app:cardBackgroundColor="@color/lc_surface_light">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:background="@drawable/bg_lc_icon">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="LC"
+                android:textColor="@color/lc_primary"
+                android:textSize="70sp"
+                android:textStyle="bold"
+                android:letterSpacing="-0.05"/>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="PLAYER"
+                android:textColor="@color/lc_text_secondary"
+                android:textSize="11sp"
+                android:letterSpacing="0.3"/>
+
+        </LinearLayout>
+
+    </com.google.android.material.card.MaterialCardView>
+
+    <Space
+        android:layout_width="match_parent"
+        android:layout_height="28dp"/>
+
+    <!-- Song information -->
+    <TextView
+        android:id="@+id/txtPlayerTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text="Song title"
+        android:textColor="@color/lc_text_primary"
+        android:textSize="22sp"
+        android:textStyle="bold"
+        android:maxLines="2"
+        android:ellipsize="end"/>
+
+    <TextView
+        android:id="@+id/txtPlayerArtist"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:text="Artist"
+        android:textColor="@color/lc_text_secondary"
+        android:textSize="14sp"/>
+
+    <Space
+        android:layout_width="match_parent"
+        android:layout_height="22dp"/>
+
+    <!-- Progress -->
+    <SeekBar
+        android:id="@+id/seekPlayer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:max="1000"
+        android:progress="0"
+        android:progressTint="@color/lc_primary"
+        android:thumbTint="@color/lc_primary"
+        android:progressBackgroundTint="@color/lc_divider"/>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/txtCurrentPosition"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="0:00"
+            android:textColor="@color/lc_text_secondary"
+            android:textSize="11sp"/>
+
+        <TextView
+            android:id="@+id/txtTotalDuration"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="0:00"
+            android:textColor="@color/lc_text_secondary"
+            android:textSize="11sp"/>
+
+    </LinearLayout>
+
+    <Space
+        android:layout_width="match_parent"
+        android:layout_height="18dp"/>
+
+    <!-- Playback controls -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="76dp"
+        android:gravity="center"
+        android:orientation="horizontal">
+
+        <!-- Shuffle -->
+        <LinearLayout
+            android:id="@+id/btnShuffle"
+            android:layout_width="58dp"
+            android:layout_height="64dp"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:background="@drawable/bg_player_mode_inactive"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="Toggle shuffle">
+
+            <TextView
+                android:id="@+id/txtShuffleIcon"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="⤨"
+                android:textSize="25sp"
+                android:textColor="@color/lc_text_secondary"/>
+
+            <TextView
+                android:id="@+id/txtShuffleState"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="OFF"
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.08"
+                android:textColor="@color/lc_text_secondary"/>
+
+        </LinearLayout>
+
+        <!-- Previous -->
+        <TextView
+            android:id="@+id/btnPrevious"
+            android:layout_width="52dp"
+            android:layout_height="60dp"
+            android:gravity="center"
+            android:text="|◀"
+            android:textColor="@color/lc_text_primary"
+            android:textSize="23sp"
+            android:clickable="true"
+            android:focusable="true"/>
+
+        <!-- Play / Pause -->
+        <TextView
+            android:id="@+id/btnPlayPause"
+            android:layout_width="68dp"
+            android:layout_height="68dp"
+            android:gravity="center"
+            android:text="▶"
+            android:textColor="@color/lc_background"
+            android:textSize="25sp"
+            android:background="@drawable/bg_lc_play_button"
+            android:clickable="true"
+            android:focusable="true"/>
+
+        <!-- Next -->
+        <TextView
+            android:id="@+id/btnNext"
+            android:layout_width="52dp"
+            android:layout_height="60dp"
+            android:gravity="center"
+            android:text="▶|"
+            android:textColor="@color/lc_text_primary"
+            android:textSize="23sp"
+            android:clickable="true"
+            android:focusable="true"/>
+
+        <!-- Repeat -->
+        <LinearLayout
+            android:id="@+id/btnRepeat"
+            android:layout_width="58dp"
+            android:layout_height="64dp"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:background="@drawable/bg_player_mode_inactive"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="Change repeat mode">
+
+            <TextView
+                android:id="@+id/txtRepeatIcon"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="↻"
+                android:textSize="25sp"
+                android:textColor="@color/lc_text_secondary"/>
+
+            <TextView
+                android:id="@+id/txtRepeatState"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="OFF"
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.08"
+                android:textColor="@color/lc_text_secondary"/>
+
+        </LinearLayout>
+
+    </LinearLayout>
+
+</LinearLayout>
