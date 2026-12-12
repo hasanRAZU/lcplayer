@@ -170,12 +170,14 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnBackDriveLibrary"
             style="@style/Widget.Material3.Button.TextButton"
+            android:visibility="gone"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Back"
             app:icon="@android:drawable/ic_media_previous"
             app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintStart_toStartOf="parent"/>
+            app:layout_constraintStart_toStartOf="parent"
+            />
 
         <TextView
             android:id="@+id/txtCurrentDriveFolder"

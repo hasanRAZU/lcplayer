@@ -1,10 +1,16 @@
 
 package com.lcplayer.music.ui.drive;
 
+import android.app.AlertDialog;
 import android.annotation.SuppressLint;
 import android.content.ComponentName;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageButton;
+import android.widget.LinearLayout;
+import android.widget.PopupMenu;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
@@ -33,6 +39,7 @@ import com.lcplayer.music.player.PlaybackService;
 
 import java.io.IOException;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 
@@ -41,23 +48,19 @@ import org.json.JSONException;
 @UnstableApi
 public class DriveActivity extends AppCompatActivity {
 
-    // Screen containers
     private View layoutDriveLibrary;
     private View layoutAddDriveLink;
     private View layoutDriveBrowser;
 
-    // Library screen
     private RecyclerView recyclerDriveLinks;
     private MaterialButton btnAddDriveLink;
 
-    // Add link screen
     private MaterialButton btnCancelAddDrive;
     private MaterialButton btnSaveDriveLink;
     private TextInputEditText edtDriveLabel;
     private TextInputEditText edtDriveLink;
     private TextView txtAddDriveStatus;
 
-    // Browser screen
     private MaterialButton btnBackDriveLibrary;
     private TextView txtCurrentDriveFolder;
     private ProgressBar progressDrive;
@@ -66,7 +69,6 @@ public class DriveActivity extends AppCompatActivity {
 
     private DriveSongAdapter songAdapter;
     private DriveMusicDataSource dataSource;
-
     private DriveLinkAdapter linkAdapter;
 
     private ListenableFuture<MediaController> controllerFuture;
@@ -75,11 +77,11 @@ public class DriveActivity extends AppCompatActivity {
     private String currentFolderId;
     private String currentFolderName;
 
-    private final Deque<FolderEntry> folderStack =
-            new ArrayDeque<>();
+    private boolean showingHiddenLinks = false;
+
+    private final Deque<FolderEntry> folderStack = new ArrayDeque<>();
 
     private static class FolderEntry {
-
         final String id;
         final String name;
 
@@ -106,50 +108,24 @@ public class DriveActivity extends AppCompatActivity {
 
     private void initializeViews() {
 
-        layoutDriveLibrary =
-                findViewById(R.id.layoutDriveLibrary);
+        layoutDriveLibrary = findViewById(R.id.layoutDriveLibrary);
+        layoutAddDriveLink = findViewById(R.id.layoutAddDriveLink);
+        layoutDriveBrowser = findViewById(R.id.layoutDriveBrowser);
 
-        layoutAddDriveLink =
-                findViewById(R.id.layoutAddDriveLink);
+        recyclerDriveLinks = findViewById(R.id.recyclerDriveLinks);
+        btnAddDriveLink = findViewById(R.id.btnAddDriveLink);
 
-        layoutDriveBrowser =
-                findViewById(R.id.layoutDriveBrowser);
+        btnCancelAddDrive = findViewById(R.id.btnCancelAddDrive);
+        btnSaveDriveLink = findViewById(R.id.btnSaveDriveLink);
+        edtDriveLabel = findViewById(R.id.edtDriveLabel);
+        edtDriveLink = findViewById(R.id.edtDriveLink);
+        txtAddDriveStatus = findViewById(R.id.txtAddDriveStatus);
 
-        recyclerDriveLinks =
-                findViewById(R.id.recyclerDriveLinks);
-
-        btnAddDriveLink =
-                findViewById(R.id.btnAddDriveLink);
-
-        btnCancelAddDrive =
-                findViewById(R.id.btnCancelAddDrive);
-
-        btnSaveDriveLink =
-                findViewById(R.id.btnSaveDriveLink);
-
-        edtDriveLabel =
-                findViewById(R.id.edtDriveLabel);
-
-        edtDriveLink =
-                findViewById(R.id.edtDriveLink);
-
-        txtAddDriveStatus =
-                findViewById(R.id.txtAddDriveStatus);
-
-        btnBackDriveLibrary =
-                findViewById(R.id.btnBackDriveLibrary);
-
-        txtCurrentDriveFolder =
-                findViewById(R.id.txtCurrentDriveFolder);
-
-        progressDrive =
-                findViewById(R.id.progressDrive);
-
-        txtDriveStatus =
-                findViewById(R.id.txtDriveStatus);
-
-        recyclerDriveSongs =
-                findViewById(R.id.recyclerDriveSongs);
+        btnBackDriveLibrary = findViewById(R.id.btnBackDriveLibrary);
+        txtCurrentDriveFolder = findViewById(R.id.txtCurrentDriveFolder);
+        progressDrive = findViewById(R.id.progressDrive);
+        txtDriveStatus = findViewById(R.id.txtDriveStatus);
+        recyclerDriveSongs = findViewById(R.id.recyclerDriveSongs);
 
         dataSource = new DriveMusicDataSource();
     }
@@ -161,7 +137,6 @@ public class DriveActivity extends AppCompatActivity {
         );
 
         linkAdapter = new DriveLinkAdapter();
-
         recyclerDriveLinks.setAdapter(linkAdapter);
 
         refreshSavedLinks();
@@ -184,12 +159,9 @@ public class DriveActivity extends AppCompatActivity {
     private void setupClickListeners() {
 
         btnAddDriveLink.setOnClickListener(v -> showAddLinkScreen());
-
         btnCancelAddDrive.setOnClickListener(v -> showLibrary());
-
         btnSaveDriveLink.setOnClickListener(v -> saveDriveLink());
-
-        btnBackDriveLibrary.setOnClickListener(v -> handleBrowserBack());
+        //btnBackDriveLibrary.setOnClickListener(v -> handleBrowserBack());
     }
 
     private void setupBackNavigation() {
@@ -201,15 +173,15 @@ public class DriveActivity extends AppCompatActivity {
                     @Override
                     public void handleOnBackPressed() {
 
-                        if (layoutAddDriveLink.getVisibility()
-                                == View.VISIBLE) {
-
+                        if (layoutAddDriveLink.getVisibility() == View.VISIBLE) {
                             showLibrary();
 
-                        } else if (layoutDriveBrowser.getVisibility()
-                                == View.VISIBLE) {
-
+                        } else if (layoutDriveBrowser.getVisibility() == View.VISIBLE) {
                             handleBrowserBack();
+
+                        } else if (showingHiddenLinks) {
+                            showingHiddenLinks = false;
+                            refreshSavedLinks();
 
                         } else {
                             finish();
@@ -220,6 +192,8 @@ public class DriveActivity extends AppCompatActivity {
     }
 
     private void showLibrary() {
+
+        showingHiddenLinks = false;
 
         layoutDriveLibrary.setVisibility(View.VISIBLE);
         layoutAddDriveLink.setVisibility(View.GONE);
@@ -253,9 +227,21 @@ public class DriveActivity extends AppCompatActivity {
 
     private void refreshSavedLinks() {
 
-        linkAdapter.setLinks(
-                DriveSavedLinkStore.getSavedLinks(this)
-        );
+        if (showingHiddenLinks) {
+            linkAdapter.setLinks(
+                    DriveSavedLinkStore.getHiddenLinks(this)
+            );
+        } else {
+            linkAdapter.setLinks(
+                    DriveSavedLinkStore.getSavedLinks(this)
+            );
+        }
+    }
+
+    private void toggleHiddenLinks() {
+
+        showingHiddenLinks = !showingHiddenLinks;
+        refreshSavedLinks();
     }
 
     private void saveDriveLink() {
@@ -292,11 +278,8 @@ public class DriveActivity extends AppCompatActivity {
         );
 
         if (saved) {
-
             showLibrary();
-
         } else {
-
             txtAddDriveStatus.setText(
                     "Unable to save link. It may already exist."
             );
@@ -314,8 +297,6 @@ public class DriveActivity extends AppCompatActivity {
                     savedLink.getUrl()
             );
         } catch (IllegalArgumentException e) {
-
-            txtAddDriveStatus.setText(e.getMessage());
             return;
         }
 
@@ -323,7 +304,6 @@ public class DriveActivity extends AppCompatActivity {
         currentFolderId = null;
 
         showBrowser(savedLink.getLabel());
-
         loadFolderById(folderId, savedLink.getLabel());
     }
 
@@ -347,7 +327,6 @@ public class DriveActivity extends AppCompatActivity {
             } catch (Exception e) {
 
                 runOnUiThread(() -> {
-
                     if (txtDriveStatus != null) {
                         txtDriveStatus.setText(
                                 "Unable to connect to player: "
@@ -392,13 +371,9 @@ public class DriveActivity extends AppCompatActivity {
         );
     }
 
-    private void openFolder(
-            String folderId,
-            String folderName
-    ) {
+    private void openFolder(String folderId, String folderName) {
 
         if (folderId == null || folderId.trim().isEmpty()) {
-
             txtDriveStatus.setText("Invalid folder ID.");
             return;
         }
@@ -422,7 +397,6 @@ public class DriveActivity extends AppCompatActivity {
         if (!folderStack.isEmpty()) {
 
             FolderEntry parent = folderStack.pop();
-
             loadFolderById(parent.id, parent.name);
 
         } else {
@@ -434,10 +408,7 @@ public class DriveActivity extends AppCompatActivity {
         }
     }
 
-    private void loadFolderById(
-            String folderId,
-            String folderName
-    ) {
+    private void loadFolderById(String folderId, String folderName) {
 
         setLoading(true);
 
@@ -459,7 +430,6 @@ public class DriveActivity extends AppCompatActivity {
                     currentFolderName = folderName;
 
                     txtCurrentDriveFolder.setText(folderName);
-
                     songAdapter.setFiles(files);
 
                     showFolderStatus(files);
@@ -523,106 +493,286 @@ public class DriveActivity extends AppCompatActivity {
         super.onDestroy();
     }
 
-    // Simple adapter for the saved Drive Library links.
+
+    // Drive Library adapter with card-based link rows.
     private class DriveLinkAdapter
-            extends RecyclerView.Adapter<DriveLinkAdapter.LinkViewHolder> {
+            extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+
+        private static final int TYPE_LINK = 0;
+        private static final int TYPE_FOOTER = 1;
 
         private List<DriveSavedLinkStore.SavedLink> links =
-                new java.util.ArrayList<>();
+                new ArrayList<>();
 
-        void setLinks(
-                List<DriveSavedLinkStore.SavedLink> newLinks
-        ) {
-
-            links = newLinks;
+        void setLinks(List<DriveSavedLinkStore.SavedLink> newLinks) {
+            links = new ArrayList<>(newLinks);
             notifyDataSetChanged();
         }
 
-        @SuppressLint("ResourceType")
         @Override
-        public LinkViewHolder onCreateViewHolder(
-                android.view.ViewGroup parent,
+        public int getItemViewType(int position) {
+            return position == links.size() ? TYPE_FOOTER : TYPE_LINK;
+        }
+
+        @Override
+        public int getItemCount() {
+            return links.size() + 1;
+        }
+
+        @Override
+        public RecyclerView.ViewHolder onCreateViewHolder(
+                ViewGroup parent,
                 int viewType
         ) {
 
-            TextView textView = new TextView(
-                    DriveActivity.this
+            if (viewType == TYPE_FOOTER) {
+
+                TextView footer = new TextView(DriveActivity.this);
+
+                int padding = dp(16);
+                footer.setPadding(padding, padding, padding, padding);
+                footer.setTextSize(14);
+                footer.setGravity(Gravity.CENTER);
+                footer.setTextColor(
+                        resolveThemeColor(
+                                androidx.appcompat.R.attr.colorPrimary
+                        )
+                );
+                footer.setBackgroundResource(
+                        android.R.drawable.list_selector_background
+                );
+
+                return new FooterViewHolder(footer);
+            }
+
+            View itemView = getLayoutInflater().inflate(
+                    R.layout.item_drive_link,
+                    parent,
+                    false
             );
 
-            int padding = (int) (
-                    16 * getResources().getDisplayMetrics().density
+            TextView label = itemView.findViewById(
+                    R.id.txtDriveLinkLabel
             );
 
-            textView.setPadding(
-                    padding,
-                    padding,
-                    padding,
-                    padding
+            TextView subtitle = itemView.findViewById(
+                    R.id.txtDriveLinkSubtitle
             );
 
-            textView.setTextSize(16);
-            android.util.TypedValue typedValue = new android.util.TypedValue();
-
-            getTheme().resolveAttribute(
-                    com.google.android.material.R.attr.colorOnSurface,
-                    typedValue,
-                    true
+            ImageButton menuButton = itemView.findViewById(
+                    R.id.btnDriveLinkMenu
             );
 
-            textView.setTextColor(typedValue.data);
-
-            textView.setBackgroundResource(
-                    android.R.drawable.list_selector_background
+            return new LinkViewHolder(
+                    itemView,
+                    label,
+                    subtitle,
+                    menuButton
             );
-
-            RecyclerView.LayoutParams params =
-                    new RecyclerView.LayoutParams(
-                            RecyclerView.LayoutParams.MATCH_PARENT,
-                            RecyclerView.LayoutParams.WRAP_CONTENT
-                    );
-
-            params.bottomMargin = padding / 2;
-
-            textView.setLayoutParams(params);
-
-            return new LinkViewHolder(textView);
         }
 
         @Override
         public void onBindViewHolder(
-                LinkViewHolder holder,
+                RecyclerView.ViewHolder holder,
                 int position
         ) {
 
-            DriveSavedLinkStore.SavedLink link =
-                    links.get(position);
+            if (holder instanceof FooterViewHolder) {
+
+                FooterViewHolder footerHolder =
+                        (FooterViewHolder) holder;
+
+                if (showingHiddenLinks) {
+                    footerHolder.textView.setVisibility(View.GONE);
+                    return;
+                }
+
+                int hiddenCount =
+                        DriveSavedLinkStore.getHiddenLinks(
+                                DriveActivity.this
+                        ).size();
+
+                if (hiddenCount == 0) {
+                    footerHolder.textView.setVisibility(View.GONE);
+                    return;
+                }
+
+                footerHolder.textView.setVisibility(View.VISIBLE);
+                footerHolder.textView.setText(
+                        "Show hidden links (" + hiddenCount + ")"
+                );
+
+                footerHolder.textView.setOnClickListener(
+                        v -> toggleHiddenLinks()
+                );
+
+                return;
+            }
+
+            LinkViewHolder linkHolder = (LinkViewHolder) holder;
+
+            DriveSavedLinkStore.SavedLink link = links.get(position);
+
+            linkHolder.label.setText(link.getLabel());
 
             String subtitle = link.isPermanent()
                     ? "Permanent folder"
                     : "Google Drive folder";
 
-            holder.textView.setText(
-                    link.getLabel() + "\n" + subtitle
-            );
+            if (link.isHidden()) {
+                subtitle += " • Hidden";
+            }
 
-            holder.textView.setOnClickListener(v ->
-                    openSavedLink(link)
+            linkHolder.subtitle.setText(subtitle);
+
+            linkHolder.itemView.setOnClickListener(v -> {
+                if (!link.isHidden()) {
+                    openSavedLink(link);
+                }
+            });
+
+            linkHolder.menuButton.setOnClickListener(
+                    v -> showLinkMenu(link, linkHolder.menuButton)
             );
         }
 
-        @Override
-        public int getItemCount() {
-            return links.size();
+        private void showLinkMenu(
+                DriveSavedLinkStore.SavedLink link,
+                View anchor
+        ) {
+
+            PopupMenu popupMenu = new PopupMenu(
+                    DriveActivity.this,
+                    anchor
+            );
+
+            if (link.isHidden()) {
+                popupMenu.getMenu().add("Restore");
+            } else {
+                popupMenu.getMenu().add("Hide");
+            }
+
+            if (!link.isPermanent()) {
+                popupMenu.getMenu().add("Remove");
+            }
+
+            popupMenu.setOnMenuItemClickListener(item -> {
+
+                String action = item.getTitle().toString();
+
+                if ("Hide".equals(action)) {
+
+                    boolean success =
+                            DriveSavedLinkStore.hideLink(
+                                    DriveActivity.this,
+                                    link.getUrl()
+                            );
+
+                    if (success) {
+                        refreshSavedLinks();
+                    }
+
+                    return true;
+                }
+
+                if ("Restore".equals(action)) {
+
+                    boolean success =
+                            DriveSavedLinkStore.restoreLink(
+                                    DriveActivity.this,
+                                    link.getUrl()
+                            );
+
+                    if (success) {
+                        refreshSavedLinks();
+                    }
+
+                    return true;
+                }
+
+                if ("Remove".equals(action)) {
+                    confirmRemoveLink(link);
+                    return true;
+                }
+
+                return false;
+            });
+
+            popupMenu.show();
+        }
+
+        private void confirmRemoveLink(
+                DriveSavedLinkStore.SavedLink link
+        ) {
+
+            new AlertDialog.Builder(DriveActivity.this)
+                    .setTitle("Remove Drive link?")
+                    .setMessage(
+                            "Are you sure you want to permanently remove \""
+                                    + link.getLabel()
+                                    + "\" from your Drive Library?"
+                    )
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Remove", (dialog, which) -> {
+
+                        boolean removed =
+                                DriveSavedLinkStore.removeLink(
+                                        DriveActivity.this,
+                                        link.getUrl()
+                                );
+
+                        if (removed) {
+                            refreshSavedLinks();
+                        }
+                    })
+                    .show();
+        }
+
+        private int dp(int value) {
+            return (int) (
+                    value * getResources()
+                            .getDisplayMetrics().density
+            );
+        }
+
+        private int resolveThemeColor(int attribute) {
+
+            android.util.TypedValue value =
+                    new android.util.TypedValue();
+
+            getTheme().resolveAttribute(attribute, value, true);
+
+            return value.data;
         }
 
         class LinkViewHolder extends RecyclerView.ViewHolder {
 
+            final TextView label;
+            final TextView subtitle;
+            final ImageButton menuButton;
+
+            LinkViewHolder(
+                    View itemView,
+                    TextView label,
+                    TextView subtitle,
+                    ImageButton menuButton
+            ) {
+                super(itemView);
+                this.label = label;
+                this.subtitle = subtitle;
+                this.menuButton = menuButton;
+            }
+        }
+
+        class FooterViewHolder extends RecyclerView.ViewHolder {
+
             final TextView textView;
 
-            LinkViewHolder(TextView itemView) {
+            FooterViewHolder(TextView itemView) {
                 super(itemView);
                 textView = itemView;
             }
         }
     }
+
 }

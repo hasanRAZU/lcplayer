@@ -15,9 +15,9 @@ public final class DriveSavedLinkStore {
 
     private static final String PREF_NAME = "drive_saved_links";
     private static final String KEY_LINKS = "custom_links";
+    private static final String KEY_PRESET_HIDDEN = "preset_hidden";
 
-    public static final String PRESET_LABEL =
-            "Raju Favourite Songs";
+    public static final String PRESET_LABEL = "Raju Favourite Songs";
 
     public static final String PRESET_URL =
             "https://drive.google.com/drive/folders/1ygYFnC57pb9DE7av6LludCBeBJRX8jme";
@@ -30,11 +30,18 @@ public final class DriveSavedLinkStore {
         private final String label;
         private final String url;
         private final boolean permanent;
+        private final boolean hidden;
 
-        public SavedLink(String label, String url, boolean permanent) {
+        public SavedLink(
+                String label,
+                String url,
+                boolean permanent,
+                boolean hidden
+        ) {
             this.label = label;
             this.url = url;
             this.permanent = permanent;
+            this.hidden = hidden;
         }
 
         public String getLabel() {
@@ -48,57 +55,94 @@ public final class DriveSavedLinkStore {
         public boolean isPermanent() {
             return permanent;
         }
+
+        public boolean isHidden() {
+            return hidden;
+        }
     }
 
     private static SharedPreferences getPreferences(Context context) {
-        return context.getApplicationContext()
-                .getSharedPreferences(
-                        PREF_NAME,
-                        Context.MODE_PRIVATE
-                );
+        return context.getApplicationContext().getSharedPreferences(
+                PREF_NAME,
+                Context.MODE_PRIVATE
+        );
     }
 
-    public static List<SavedLink> getSavedLinks(Context context) {
+    // Returns all links, including hidden links.
+    public static List<SavedLink> getAllLinks(Context context) {
 
         List<SavedLink> links = new ArrayList<>();
 
-        // Permanent predefined link.
+        SharedPreferences preferences = getPreferences(context);
+
+        boolean presetHidden = preferences.getBoolean(
+                KEY_PRESET_HIDDEN,
+                false
+        );
+
         links.add(new SavedLink(
                 PRESET_LABEL,
                 PRESET_URL,
-                true
+                true,
+                presetHidden
         ));
 
-        String json = getPreferences(context)
-                .getString(KEY_LINKS, "[]");
+        JSONArray array = getCustomLinksJson(context);
 
-        try {
-            JSONArray array = new JSONArray(json);
+        for (int i = 0; i < array.length(); i++) {
 
-            for (int i = 0; i < array.length(); i++) {
+            JSONObject object = array.optJSONObject(i);
 
-                JSONObject object = array.getJSONObject(i);
-
-                String label = object.optString("label", "");
-                String url = object.optString("url", "");
-
-                if (!label.trim().isEmpty()
-                        && !url.trim().isEmpty()
-                        && !PRESET_URL.equals(url)) {
-
-                    links.add(new SavedLink(
-                            label,
-                            url,
-                            false
-                    ));
-                }
+            if (object == null) {
+                continue;
             }
 
-        } catch (JSONException ignored) {
-            // Keep the permanent link if stored data is invalid.
+            String label = object.optString("label", "");
+            String url = object.optString("url", "");
+
+            if (label.trim().isEmpty()
+                    || url.trim().isEmpty()
+                    || PRESET_URL.equals(url)) {
+                continue;
+            }
+
+            links.add(new SavedLink(
+                    label,
+                    url,
+                    false,
+                    object.optBoolean("hidden", false)
+            ));
         }
 
         return links;
+    }
+
+    // Returns only visible links.
+    public static List<SavedLink> getSavedLinks(Context context) {
+
+        List<SavedLink> visibleLinks = new ArrayList<>();
+
+        for (SavedLink link : getAllLinks(context)) {
+            if (!link.isHidden()) {
+                visibleLinks.add(link);
+            }
+        }
+
+        return visibleLinks;
+    }
+
+    // Returns only hidden links.
+    public static List<SavedLink> getHiddenLinks(Context context) {
+
+        List<SavedLink> hiddenLinks = new ArrayList<>();
+
+        for (SavedLink link : getAllLinks(context)) {
+            if (link.isHidden()) {
+                hiddenLinks.add(link);
+            }
+        }
+
+        return hiddenLinks;
     }
 
     public static boolean saveLink(
@@ -127,9 +171,8 @@ public final class DriveSavedLinkStore {
             return false;
         }
 
-        List<SavedLink> existing = getSavedLinks(context);
-
-        for (SavedLink link : existing) {
+        // Prevent duplicate URLs, including hidden links.
+        for (SavedLink link : getAllLinks(context)) {
             if (link.getUrl().equals(cleanUrl)) {
                 return false;
             }
@@ -143,6 +186,7 @@ public final class DriveSavedLinkStore {
             object.put("label", cleanLabel);
             object.put("url", cleanUrl);
             object.put("folderId", folderId);
+            object.put("hidden", false);
 
             array.put(object);
 
@@ -156,14 +200,32 @@ public final class DriveSavedLinkStore {
                 .commit();
     }
 
-    public static boolean removeLink(Context context, String url) {
+    // Hide or restore a link.
+    public static boolean setLinkHidden(
+            Context context,
+            String url,
+            boolean hidden
+    ) {
 
-        if (url == null || PRESET_URL.equals(url.trim())) {
+        if (url == null || url.trim().isEmpty()) {
             return false;
+        }
+
+        String cleanUrl = url.trim();
+
+        // The permanent preset has its own preference.
+        if (PRESET_URL.equals(cleanUrl)) {
+
+            return getPreferences(context)
+                    .edit()
+                    .putBoolean(KEY_PRESET_HIDDEN, hidden)
+                    .commit();
         }
 
         JSONArray oldArray = getCustomLinksJson(context);
         JSONArray newArray = new JSONArray();
+
+        boolean found = false;
 
         for (int i = 0; i < oldArray.length(); i++) {
 
@@ -173,9 +235,68 @@ public final class DriveSavedLinkStore {
                 continue;
             }
 
-            if (!url.trim().equals(object.optString("url", ""))) {
+            if (cleanUrl.equals(object.optString("url", ""))) {
+
+                try {
+                    object.put("hidden", hidden);
+                    found = true;
+                } catch (JSONException e) {
+                    return false;
+                }
+            }
+
+            newArray.put(object);
+        }
+
+        if (!found) {
+            return false;
+        }
+
+        return getPreferences(context)
+                .edit()
+                .putString(KEY_LINKS, newArray.toString())
+                .commit();
+    }
+
+    public static boolean hideLink(Context context, String url) {
+        return setLinkHidden(context, url, true);
+    }
+
+    public static boolean restoreLink(Context context, String url) {
+        return setLinkHidden(context, url, false);
+    }
+
+    // Permanently removes custom links only.
+    public static boolean removeLink(Context context, String url) {
+
+        if (url == null || PRESET_URL.equals(url.trim())) {
+            return false;
+        }
+
+        String cleanUrl = url.trim();
+
+        JSONArray oldArray = getCustomLinksJson(context);
+        JSONArray newArray = new JSONArray();
+
+        boolean found = false;
+
+        for (int i = 0; i < oldArray.length(); i++) {
+
+            JSONObject object = oldArray.optJSONObject(i);
+
+            if (object == null) {
+                continue;
+            }
+
+            if (cleanUrl.equals(object.optString("url", ""))) {
+                found = true;
+            } else {
                 newArray.put(object);
             }
+        }
+
+        if (!found) {
+            return false;
         }
 
         return getPreferences(context)
