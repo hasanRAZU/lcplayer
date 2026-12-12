@@ -23,14 +23,18 @@ import com.google.android.material.card.MaterialCardView;
 import com.google.common.util.concurrent.ListenableFuture;
 
 import com.lcplayer.music.player.PlaybackService;
+import com.lcplayer.music.ui.drive.DriveActivity;
 import com.lcplayer.music.ui.favourites.FavouritesActivity;
 import com.lcplayer.music.ui.folders.FoldersActivity;
 import com.lcplayer.music.ui.player.PlayerActivity;
 
 import java.util.concurrent.ExecutionException;
 import com.lcplayer.music.ui.playlists.PlaylistActivity;
-import com.lcplayer.music.ui.drive.DriveActivity;
 
+import androidx.annotation.NonNull;
+import androidx.media3.common.util.UnstableApi;
+
+@UnstableApi
 public class MainActivity extends AppCompatActivity {
 
     private MediaController controller;
@@ -46,8 +50,8 @@ public class MainActivity extends AppCompatActivity {
 
                 @Override
                 public void onEvents(
-                        Player player,
-                        Player.Events events) {
+                        @NonNull Player player,
+                        @NonNull Player.Events events) {
 
                     updateMiniPlayer();
                 }
@@ -164,7 +168,7 @@ public class MainActivity extends AppCompatActivity {
             }
 
             if (id == R.id.nav_settings) {
-                showComingSoon("Settings");
+                showSettingsComingSoon();
                 return true;
             }
 
@@ -341,11 +345,11 @@ public class MainActivity extends AppCompatActivity {
         btnMiniPlayerPlayPause.setText("▶");
     }
 
-    private void showComingSoon(String feature) {
+    private void showSettingsComingSoon() {
 
         Toast.makeText(
                 this,
-                feature + " will be available soon",
+                "Settings will be available soon",
                 Toast.LENGTH_SHORT
         ).show();
     }

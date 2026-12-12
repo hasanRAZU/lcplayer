@@ -17,11 +17,37 @@ public class DriveMusicDataSource {
         repository = new GoogleDriveRepository();
     }
 
+    public List<DriveFile> getFolderContents(String folderLink)
+            throws IOException, JSONException {
+
+        return repository.getFolderContents(folderLink);
+    }
+
+    public List<DriveFile> getFolderContentsById(String folderId)
+            throws IOException, JSONException {
+
+        return repository.getFolderContentsById(folderId);
+    }
+
     public List<Song> getSongs(String folderLink)
             throws IOException, JSONException {
 
         List<DriveFile> files =
                 repository.getFolderContents(folderLink);
+
+        return convertAudioFiles(files);
+    }
+
+    public List<Song> getSongsByFolderId(String folderId)
+            throws IOException, JSONException {
+
+        List<DriveFile> files =
+                repository.getFolderContentsById(folderId);
+
+        return convertAudioFiles(files);
+    }
+
+    private List<Song> convertAudioFiles(List<DriveFile> files) {
 
         List<Song> songs = new ArrayList<>();
 

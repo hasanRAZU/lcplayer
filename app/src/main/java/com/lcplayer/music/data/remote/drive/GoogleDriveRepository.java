@@ -21,8 +21,19 @@ public class GoogleDriveRepository {
         String folderId =
                 DriveFolderLinkParser.extractFolderId(folderLink);
 
-        List<DriveFile> allFiles = new ArrayList<>();
+        return getFolderContentsById(folderId);
+    }
 
+    public List<DriveFile> getFolderContentsById(String folderId)
+            throws IOException, JSONException {
+
+        if (folderId == null || folderId.trim().isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Google Drive folder ID is empty"
+            );
+        }
+
+        List<DriveFile> allFiles = new ArrayList<>();
         String pageToken = null;
 
         do {

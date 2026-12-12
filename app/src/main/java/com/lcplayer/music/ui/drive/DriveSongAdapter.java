@@ -10,6 +10,8 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.lcplayer.music.R;
+import com.lcplayer.music.data.remote.drive.DriveFile;
+import com.lcplayer.music.data.remote.drive.DriveSongMapper;
 import com.lcplayer.music.domain.model.Song;
 
 import java.util.ArrayList;
@@ -22,16 +24,34 @@ public class DriveSongAdapter
         void onSongClick(Song song);
     }
 
-    private final List<Song> songs = new ArrayList<>();
-    private final OnSongClickListener listener;
-
-    public DriveSongAdapter(OnSongClickListener listener) {
-        this.listener = listener;
+    public interface OnFolderClickListener {
+        void onFolderClick(String folderId, String folderName);
     }
 
-    public void setSongs(List<Song> newSongs) {
-        songs.clear();
-        songs.addAll(newSongs);
+    private final List<DriveFile> files = new ArrayList<>();
+
+    private final OnSongClickListener songListener;
+    private final OnFolderClickListener folderListener;
+
+    public DriveSongAdapter(
+            OnSongClickListener songListener,
+            OnFolderClickListener folderListener
+    ) {
+        this.songListener = songListener;
+        this.folderListener = folderListener;
+    }
+
+    public void setFiles(List<DriveFile> newFiles) {
+        files.clear();
+
+        if (newFiles != null) {
+            for (DriveFile file : newFiles) {
+                if (file.isAudio() || file.isFolder()) {
+                    files.add(file);
+                }
+            }
+        }
+
         notifyDataSetChanged();
     }
 
@@ -39,8 +59,8 @@ public class DriveSongAdapter
     @Override
     public SongViewHolder onCreateViewHolder(
             @NonNull ViewGroup parent,
-            int viewType) {
-
+            int viewType
+    ) {
         View view = LayoutInflater.from(parent.getContext())
                 .inflate(R.layout.item_drive_song, parent, false);
 
@@ -50,23 +70,42 @@ public class DriveSongAdapter
     @Override
     public void onBindViewHolder(
             @NonNull SongViewHolder holder,
-            int position) {
+            int position
+    ) {
+        DriveFile file = files.get(position);
 
-        Song song = songs.get(position);
+        holder.title.setText(file.getName());
 
-        holder.title.setText(song.getTitle());
-        holder.artist.setText(song.getArtist());
+        if (file.isFolder()) {
 
-        holder.itemView.setOnClickListener(v -> {
-            if (listener != null) {
-                listener.onSongClick(song);
-            }
-        });
+            holder.artist.setText("Folder");
+
+            holder.itemView.setOnClickListener(v -> {
+                if (folderListener != null) {
+                    folderListener.onFolderClick(
+                            file.getId(),
+                            file.getName()
+                    );
+                }
+            });
+
+        } else {
+
+            holder.artist.setText("Google Drive audio");
+
+            holder.itemView.setOnClickListener(v -> {
+                if (songListener != null) {
+                    songListener.onSongClick(
+                            DriveSongMapper.toSong(file)
+                    );
+                }
+            });
+        }
     }
 
     @Override
     public int getItemCount() {
-        return songs.size();
+        return files.size();
     }
 
     static class SongViewHolder extends RecyclerView.ViewHolder {

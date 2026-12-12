@@ -62,29 +62,13 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="34dp"
-                    android:text="YOUR MUSIC."
+                    android:layout_marginTop="10dp"
+                    android:text="Developed By M. H. Raju"
                     android:textColor="@color/lc_primary"
                     android:textSize="12sp"
                     android:textStyle="bold"
                     android:letterSpacing="0.18"/>
 
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="7dp"
-                    android:text="Listen to what you love."
-                    android:textColor="@color/lc_text_primary"
-                    android:textSize="27sp"
-                    android:textStyle="bold"/>
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="7dp"
-                    android:text="Your music, all in one place."
-                    android:textColor="@color/lc_text_secondary"
-                    android:textSize="14sp"/>
 
                 <!-- Music Sources Heading -->
                 <TextView
