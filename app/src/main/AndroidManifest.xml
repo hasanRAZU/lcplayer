@@ -55,6 +55,14 @@
             android:name=".ui.player.QueueActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".ui.playlists.PlaylistActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.playlists.PlaylistSongsActivity"
+            android:exported="false" />
+
         <service
             android:name=".player.PlaybackService"
             android:exported="true"

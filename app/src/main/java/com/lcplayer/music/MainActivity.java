@@ -28,6 +28,7 @@ import com.lcplayer.music.ui.folders.FoldersActivity;
 import com.lcplayer.music.ui.player.PlayerActivity;
 
 import java.util.concurrent.ExecutionException;
+import com.lcplayer.music.ui.playlists.PlaylistActivity;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -110,10 +111,18 @@ public class MainActivity extends AppCompatActivity {
         startActivity(new Intent(this, FavouritesActivity.class));
     }
 
+    private void openPlaylists() {
+
+        startActivity(
+                new Intent(this, PlaylistActivity.class)
+        );
+    }
     private void setupHomeCards() {
 
         MaterialCardView folders = findViewById(R.id.cardFolders);
         MaterialCardView favourites = findViewById(R.id.cardFavourites);
+        MaterialCardView playlists = findViewById(R.id.cardPlaylists);
+        playlists.setOnClickListener(v -> openPlaylists());
         MaterialCardView drive = findViewById(R.id.cardDrive);
 
         folders.setOnClickListener(v -> openFolders());

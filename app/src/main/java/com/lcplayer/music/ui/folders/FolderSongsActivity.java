@@ -23,6 +23,15 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import android.text.InputType;
+import android.widget.EditText;
+
+import androidx.appcompat.app.AlertDialog;
+
+import com.lcplayer.music.data.local.PlaylistRepository;
+import com.lcplayer.music.domain.model.MusicPlaylist;
+
+
 public class FolderSongsActivity extends AppCompatActivity {
 
     public static final String EXTRA_FOLDER_NAME = "extra_folder_name";
@@ -38,6 +47,7 @@ public class FolderSongsActivity extends AppCompatActivity {
 
     private LocalMusicRepository repository;
     private FavouritesRepository favouritesRepository;
+    private PlaylistRepository playlistRepository;
 
     private List<Song> loadedSongs;
 
@@ -52,7 +62,7 @@ public class FolderSongsActivity extends AppCompatActivity {
 
         repository = new LocalMusicRepository(this);
         favouritesRepository = new FavouritesRepository(this);
-
+        playlistRepository = new PlaylistRepository(this);
         songContainer = findViewById(R.id.songContainer);
 
         txtCurrentFolder = findViewById(R.id.txtCurrentFolder);
@@ -194,6 +204,24 @@ public class FolderSongsActivity extends AppCompatActivity {
             content.addView(textContainer, textParams);
             content.addView(heart);
 
+            TextView addToPlaylist = new TextView(this);
+
+            addToPlaylist.setText("+");
+            addToPlaylist.setTextSize(25);
+            addToPlaylist.setGravity(android.view.Gravity.CENTER);
+            addToPlaylist.setTextColor(getColor(R.color.lc_primary));
+            addToPlaylist.setMinWidth(dp(42));
+            addToPlaylist.setMinHeight(dp(42));
+            addToPlaylist.setClickable(true);
+            addToPlaylist.setFocusable(true);
+            addToPlaylist.setContentDescription("Add to playlist");
+
+            addToPlaylist.setOnClickListener(v ->
+                    showAddToPlaylistDialog(song)
+            );
+
+            content.addView(addToPlaylist);
+
             card.addView(content);
 
             card.setOnClickListener(v -> {
@@ -240,6 +268,129 @@ public class FolderSongsActivity extends AppCompatActivity {
             songContainer.addView(card);
         }
     }
+
+
+
+    private void showAddToPlaylistDialog(Song song) {
+
+        List<MusicPlaylist> playlists =
+                playlistRepository.getPlaylists();
+
+        if (playlists.isEmpty()) {
+
+            showCreatePlaylistDialog(song);
+
+            return;
+        }
+
+        String[] names = new String[playlists.size() + 1];
+
+        for (int i = 0; i < playlists.size(); i++) {
+            names[i] = playlists.get(i).getName();
+        }
+
+        names[playlists.size()] = "+ Create new playlist";
+
+        new AlertDialog.Builder(this)
+                .setTitle("Add to playlist")
+                .setItems(names, (dialog, which) -> {
+
+                    if (which == playlists.size()) {
+
+                        showCreatePlaylistDialog(song);
+
+                        return;
+                    }
+
+                    MusicPlaylist selected = playlists.get(which);
+
+                    boolean added = playlistRepository.addSong(
+                            selected.getId(),
+                            song
+                    );
+
+                    Toast.makeText(
+                            this,
+                            added
+                                    ? "Added to " + selected.getName()
+                                    : "Song is already in this playlist",
+                            Toast.LENGTH_SHORT
+                    ).show();
+                })
+                .show();
+    }
+
+    private void showCreatePlaylistDialog(Song song) {
+
+        EditText input = new EditText(this);
+
+        input.setSingleLine(true);
+        input.setHint("Playlist name");
+
+        input.setInputType(
+                InputType.TYPE_CLASS_TEXT |
+                        InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        );
+
+        int padding = dp(20);
+
+        input.setPadding(
+                padding,
+                dp(12),
+                padding,
+                dp(12)
+        );
+
+        new AlertDialog.Builder(this)
+                .setTitle("Create playlist")
+                .setView(input)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Create", (dialog, which) -> {
+
+                    String name = input.getText().toString().trim();
+
+                    if (name.isEmpty()) {
+
+                        Toast.makeText(
+                                this,
+                                "Enter a playlist name",
+                                Toast.LENGTH_SHORT
+                        ).show();
+
+                        return;
+                    }
+
+                    String playlistId =
+                            playlistRepository.createPlaylist(name);
+
+                    if (playlistId == null) {
+
+                        Toast.makeText(
+                                this,
+                                "Unable to create playlist",
+                                Toast.LENGTH_SHORT
+                        ).show();
+
+                        return;
+                    }
+
+                    boolean added = playlistRepository.addSong(
+                            playlistId,
+                            song
+                    );
+
+                    Toast.makeText(
+                            this,
+                            added
+                                    ? "Playlist created and song added"
+                                    : "Playlist created, but song could not be added",
+                            Toast.LENGTH_SHORT
+                    ).show();
+                })
+                .show();
+    }
+
+
 
     private void updateHeart(TextView heart, Song song) {
 
