@@ -29,6 +29,7 @@ import com.lcplayer.music.ui.player.PlayerActivity;
 
 import java.util.concurrent.ExecutionException;
 import com.lcplayer.music.ui.playlists.PlaylistActivity;
+import com.lcplayer.music.ui.drive.DriveActivity;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -51,6 +52,8 @@ public class MainActivity extends AppCompatActivity {
                     updateMiniPlayer();
                 }
             };
+
+
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -117,6 +120,10 @@ public class MainActivity extends AppCompatActivity {
                 new Intent(this, PlaylistActivity.class)
         );
     }
+
+    private void openDrive() {
+        startActivity(new Intent(this, DriveActivity.class));
+    }
     private void setupHomeCards() {
 
         MaterialCardView folders = findViewById(R.id.cardFolders);
@@ -129,9 +136,7 @@ public class MainActivity extends AppCompatActivity {
 
         favourites.setOnClickListener(v -> openFavourites());
 
-        drive.setOnClickListener(v ->
-                showComingSoon("Google Drive")
-        );
+        drive.setOnClickListener(v -> openDrive());
     }
 
     private void setupBottomNavigation() {
@@ -154,7 +159,7 @@ public class MainActivity extends AppCompatActivity {
             }
 
             if (id == R.id.nav_drive) {
-                showComingSoon("Google Drive");
+                openDrive();
                 return true;
             }
 

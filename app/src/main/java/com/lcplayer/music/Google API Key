@@ -1,0 +1,30 @@
+Use this key in your application by passing it with the key=API_KEY parameter: AIzaSyCVU8mUj69HtvqC5a-Wb9Y4W-c-01cIuPQ
+
+
+
+
+PS C:\Users\Monjurul Hasan\AndroidStudioProjects\LCPlayer> .\gradlew signingReport
+
+Welcome to Gradle 9.6.0!
+
+> Task :app:signingReport
+Variant: debug
+Config: debug
+Store: C:\Users\Monjurul Hasan\.android\debug.keystore
+Alias: AndroidDebugKey
+MD5: 78:9C:1A:67:99:67:56:C1:E9:A8:D4:98:F5:22:A6:56
+SHA1: 65:08:B4:C6:C0:AE:2A:F9:50:E2:C9:E1:BC:63:92:56:21:39:82:29
+SHA-256: 4D:96:1B:87:3C:97:17:F1:35:A7:6B:D8:FD:83:67:6A:B8:C7:6E:F9:2C:92:07:50:AE:7A:67:60:AA:A2:49:FB
+Valid until: Sunday, October 29, 2056
+----------
+Variant: release
+Config: none
+----------
+Variant: debugAndroidTest
+Config: debug
+Store: C:\Users\Monjurul Hasan\.android\debug.keystore
+Alias: AndroidDebugKey
+MD5: 78:9C:1A:67:99:67:56:C1:E9:A8:D4:98:F5:22:A6:56
+SHA1: 65:08:B4:C6:C0:AE:2A:F9:50:E2:C9:E1:BC:63:92:56:21:39:82:29
+SHA-256: 4D:96:1B:87:3C:97:17:F1:35:A7:6B:D8:FD:83:67:6A:B8:C7:6E:F9:2C:92:07:50:AE:7A:67:60:AA:A2:49:FB
+Valid until: Sunday, October 29, 2056
