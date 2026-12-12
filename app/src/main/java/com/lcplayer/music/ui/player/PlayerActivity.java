@@ -37,6 +37,10 @@ import com.lcplayer.music.player.PlaybackService;
 import java.util.Locale;
 import java.util.concurrent.ExecutionException;
 
+import android.content.Intent;
+
+import com.lcplayer.music.ui.player.QueueActivity;
+
 public class PlayerActivity extends AppCompatActivity {
 
     private MediaController controller;
@@ -217,6 +221,17 @@ public class PlayerActivity extends AppCompatActivity {
                     controller.seekToPreviousMediaItem();
                 }
             }
+        });
+
+        findViewById(R.id.btnQueue).setOnClickListener(v -> {
+
+            startActivity(
+                    new Intent(
+                            PlayerActivity.this,
+                            QueueActivity.class
+                    )
+            );
+
         });
 
         btnShuffle.setOnClickListener(v -> {

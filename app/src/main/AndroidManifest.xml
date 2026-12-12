@@ -51,6 +51,10 @@
             android:name=".ui.favourites.FavouritesActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".ui.player.QueueActivity"
+            android:exported="false" />
+
         <service
             android:name=".player.PlaybackService"
             android:exported="true"

@@ -39,9 +39,17 @@
             android:textStyle="bold"
             android:letterSpacing="0.15"/>
 
-        <View
+        <TextView
+            android:id="@+id/btnQueue"
             android:layout_width="45dp"
-            android:layout_height="45dp"/>
+            android:layout_height="45dp"
+            android:gravity="center"
+            android:text="☷"
+            android:textSize="25sp"
+            android:textColor="@color/lc_text_primary"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="Open playback queue"/>
 
     </LinearLayout>
 

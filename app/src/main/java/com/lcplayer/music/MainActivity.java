@@ -1,22 +1,55 @@
 
 package com.lcplayer.music;
 
+import android.content.ComponentName;
 import android.content.Intent;
 import android.os.Bundle;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.media3.common.MediaMetadata;
+import androidx.media3.common.Player;
+import androidx.media3.session.MediaController;
+import androidx.media3.session.SessionToken;
 
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.card.MaterialCardView;
+import com.google.common.util.concurrent.ListenableFuture;
+
+import com.lcplayer.music.player.PlaybackService;
 import com.lcplayer.music.ui.favourites.FavouritesActivity;
 import com.lcplayer.music.ui.folders.FoldersActivity;
+import com.lcplayer.music.ui.player.PlayerActivity;
+
+import java.util.concurrent.ExecutionException;
 
 public class MainActivity extends AppCompatActivity {
+
+    private MediaController controller;
+
+    private ListenableFuture<MediaController> controllerFuture;
+
+    private TextView txtMiniPlayerTitle;
+    private TextView txtMiniPlayerArtist;
+    private TextView btnMiniPlayerPlayPause;
+
+    private final Player.Listener miniPlayerListener =
+            new Player.Listener() {
+
+                @Override
+                public void onEvents(
+                        Player player,
+                        Player.Events events) {
+
+                    updateMiniPlayer();
+                }
+            };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -29,6 +62,22 @@ public class MainActivity extends AppCompatActivity {
         setupWindowInsets();
         setupHomeCards();
         setupBottomNavigation();
+        setupMiniPlayer();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+
+        connectToPlaybackService();
+    }
+
+    @Override
+    protected void onStop() {
+
+        disconnectFromPlaybackService();
+
+        super.onStop();
     }
 
     private void setupWindowInsets() {
@@ -107,6 +156,175 @@ public class MainActivity extends AppCompatActivity {
 
             return false;
         });
+    }
+
+    private void setupMiniPlayer() {
+
+        MaterialCardView miniPlayerCard =
+                findViewById(R.id.miniPlayerCard);
+
+        txtMiniPlayerTitle =
+                findViewById(R.id.txtMiniPlayerTitle);
+
+        txtMiniPlayerArtist =
+                findViewById(R.id.txtMiniPlayerArtist);
+
+        btnMiniPlayerPlayPause =
+                findViewById(R.id.btnMiniPlayerPlayPause);
+
+        miniPlayerCard.setOnClickListener(v ->
+                openFullPlayer()
+        );
+
+        btnMiniPlayerPlayPause.setOnClickListener(v ->
+                toggleMiniPlayerPlayback()
+        );
+
+        showNoMusic();
+    }
+
+    private void openFullPlayer() {
+
+        startActivity(
+                new Intent(this, PlayerActivity.class)
+        );
+    }
+
+    private void toggleMiniPlayerPlayback() {
+
+        if (controller == null ||
+                controller.getCurrentMediaItem() == null) {
+            return;
+        }
+
+        if (controller.isPlaying()) {
+            controller.pause();
+        } else {
+            controller.play();
+        }
+
+        updateMiniPlayer();
+    }
+
+    private void connectToPlaybackService() {
+
+        if (controllerFuture != null) {
+            return;
+        }
+
+        SessionToken token = new SessionToken(
+                this,
+                new ComponentName(
+                        this,
+                        PlaybackService.class
+                )
+        );
+
+        ListenableFuture<MediaController> future =
+                new MediaController.Builder(
+                        this,
+                        token
+                ).buildAsync();
+
+        controllerFuture = future;
+
+        future.addListener(() -> {
+
+            // Ignore an old connection if the Activity
+            // has already disconnected.
+            if (controllerFuture != future) {
+                return;
+            }
+
+            try {
+
+                controller = future.get();
+
+                controller.addListener(miniPlayerListener);
+
+                updateMiniPlayer();
+
+            } catch (ExecutionException | InterruptedException e) {
+
+                if (e instanceof InterruptedException) {
+                    Thread.currentThread().interrupt();
+                }
+
+                showNoMusic();
+
+                Toast.makeText(
+                        this,
+                        "Unable to connect to music player",
+                        Toast.LENGTH_SHORT
+                ).show();
+            }
+
+        }, ContextCompat.getMainExecutor(this));
+    }
+
+    private void disconnectFromPlaybackService() {
+
+        if (controller != null) {
+
+            controller.removeListener(miniPlayerListener);
+
+            controller = null;
+        }
+
+        if (controllerFuture != null) {
+
+            MediaController.releaseFuture(controllerFuture);
+
+            controllerFuture = null;
+        }
+    }
+
+    private void updateMiniPlayer() {
+
+        if (controller == null ||
+                controller.getCurrentMediaItem() == null) {
+
+            showNoMusic();
+            return;
+        }
+
+        MediaMetadata metadata = controller.getMediaMetadata();
+
+        CharSequence title = metadata.title;
+        CharSequence artist = metadata.artist;
+
+        txtMiniPlayerTitle.setText(
+                title != null && title.length() > 0
+                        ? title
+                        : "Unknown title"
+        );
+
+        txtMiniPlayerArtist.setText(
+                artist != null && artist.length() > 0
+                        ? artist
+                        : "Unknown artist"
+        );
+
+        btnMiniPlayerPlayPause.setText(
+                controller.isPlaying() ? "Ⅱ" : "▶"
+        );
+    }
+
+    private void showNoMusic() {
+
+        if (txtMiniPlayerTitle == null ||
+                txtMiniPlayerArtist == null ||
+                btnMiniPlayerPlayPause == null) {
+            return;
+        }
+
+        txtMiniPlayerTitle.setText("Nothing playing");
+
+        txtMiniPlayerArtist.setText(
+                "Choose a song to get started"
+        );
+
+        btnMiniPlayerPlayPause.setText("▶");
     }
 
     private void showComingSoon(String feature) {
