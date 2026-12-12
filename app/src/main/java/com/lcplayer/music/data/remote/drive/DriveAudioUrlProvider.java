@@ -16,19 +16,23 @@ public final class DriveAudioUrlProvider {
             );
         }
 
-        String webContentLink = file.getWebContentLink();
+        String apiKey = DriveConfig.getApiKey();
 
-        if (webContentLink != null
-                && !webContentLink.trim().isEmpty()) {
-            return webContentLink;
+        if (apiKey == null || apiKey.trim().isEmpty()) {
+            throw new IllegalStateException(
+                    "Google Drive API key is not configured"
+            );
         }
 
         return new Uri.Builder()
                 .scheme("https")
-                .authority("drive.google.com")
-                .appendPath("uc")
-                .appendQueryParameter("export", "download")
-                .appendQueryParameter("id", file.getId())
+                .authority("www.googleapis.com")
+                .appendPath("drive")
+                .appendPath("v3")
+                .appendPath("files")
+                .appendPath(file.getId())
+                .appendQueryParameter("alt", "media")
+                .appendQueryParameter("key", apiKey)
                 .build()
                 .toString();
     }
