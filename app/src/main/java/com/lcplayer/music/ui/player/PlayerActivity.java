@@ -3,12 +3,14 @@ package com.lcplayer.music.ui.player;
 
 import android.Manifest;
 import android.content.ComponentName;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -16,6 +18,8 @@ import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
@@ -24,8 +28,10 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import androidx.media3.common.C;
+import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.Player;
+import androidx.media3.common.util.UnstableApi;
 import androidx.media3.session.MediaController;
 import androidx.media3.session.SessionToken;
 
@@ -33,14 +39,15 @@ import com.google.common.util.concurrent.ListenableFuture;
 
 import com.lcplayer.music.R;
 import com.lcplayer.music.player.PlaybackService;
+import com.lcplayer.music.ui.drive.DriveActivity;
 
 import java.util.Locale;
 import java.util.concurrent.ExecutionException;
+import androidx.activity.OnBackPressedCallback;
 
-import android.content.Intent;
+import com.lcplayer.music.MainActivity;
 
-import com.lcplayer.music.ui.player.QueueActivity;
-
+@UnstableApi
 public class PlayerActivity extends AppCompatActivity {
 
     private MediaController controller;
@@ -55,11 +62,14 @@ public class PlayerActivity extends AppCompatActivity {
 
     private LinearLayout btnShuffle;
     private LinearLayout btnRepeat;
+    private LinearLayout btnSleepTimer;
 
     private TextView txtShuffleIcon;
     private TextView txtShuffleState;
     private TextView txtRepeatIcon;
     private TextView txtRepeatState;
+    private TextView txtSleepTimer;
+    private TextView txtSleepTimerIcon;
 
     private SeekBar seekBar;
 
@@ -70,6 +80,7 @@ public class PlayerActivity extends AppCompatActivity {
         @Override
         public void run() {
             updateProgress();
+            updateSleepTimerButton();
             handler.postDelayed(this, 500);
         }
     };
@@ -88,7 +99,7 @@ public class PlayerActivity extends AppCompatActivity {
 
                 @Override
                 public void onPlayerError(
-                        androidx.media3.common.PlaybackException error) {
+                        @NonNull androidx.media3.common.PlaybackException error) {
 
                     Toast.makeText(
                             PlayerActivity.this,
@@ -121,6 +132,16 @@ public class PlayerActivity extends AppCompatActivity {
 
         setContentView(R.layout.activity_player);
 
+        getOnBackPressedDispatcher().addCallback(
+                this,
+                new OnBackPressedCallback(true) {
+                    @Override
+                    public void handleOnBackPressed() {
+                        returnToMain();
+                    }
+                }
+        );
+
         setupWindowInsets();
         initializeViews();
         setupControls();
@@ -128,6 +149,21 @@ public class PlayerActivity extends AppCompatActivity {
         connectToPlaybackService();
 
         handler.post(progressRunnable);
+    }
+
+    private void returnToMain() {
+        Intent intent = new Intent(
+                PlayerActivity.this,
+                MainActivity.class
+        );
+
+        intent.addFlags(
+                Intent.FLAG_ACTIVITY_CLEAR_TOP |
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+        );
+
+        startActivity(intent);
+        finish();
     }
 
     private void setupWindowInsets() {
@@ -171,6 +207,7 @@ public class PlayerActivity extends AppCompatActivity {
 
         btnShuffle = findViewById(R.id.btnShuffle);
         btnRepeat = findViewById(R.id.btnRepeat);
+        btnSleepTimer = findViewById(R.id.btnSleepTimer);
 
         txtShuffleIcon = findViewById(R.id.txtShuffleIcon);
         txtShuffleState = findViewById(R.id.txtShuffleState);
@@ -178,13 +215,16 @@ public class PlayerActivity extends AppCompatActivity {
         txtRepeatIcon = findViewById(R.id.txtRepeatIcon);
         txtRepeatState = findViewById(R.id.txtRepeatState);
 
+        txtSleepTimer = findViewById(R.id.txtSleepTimer);
+        txtSleepTimerIcon = findViewById(R.id.txtSleepTimerIcon);
+
         seekBar = findViewById(R.id.seekPlayer);
     }
 
     private void setupControls() {
 
         findViewById(R.id.btnBack).setOnClickListener(v ->
-                finish()
+                returnToMain()
         );
 
         btnPlayPause.setOnClickListener(v -> {
@@ -225,13 +265,55 @@ public class PlayerActivity extends AppCompatActivity {
 
         findViewById(R.id.btnQueue).setOnClickListener(v -> {
 
-            startActivity(
-                    new Intent(
-                            PlayerActivity.this,
-                            QueueActivity.class
-                    )
-            );
+            if (controller != null) {
 
+                MediaItem currentItem =
+                        controller.getCurrentMediaItem();
+
+                if (currentItem != null) {
+
+                    Bundle extras =
+                            currentItem.mediaMetadata.extras;
+
+                    if (extras != null) {
+
+                        String folderId = extras.getString(
+                                DriveActivity.EXTRA_OPEN_FOLDER_ID
+                        );
+
+                        String folderName = extras.getString(
+                                DriveActivity.EXTRA_OPEN_FOLDER_NAME
+                        );
+
+                        if (folderId != null &&
+                                !folderId.trim().isEmpty()) {
+
+                            Intent intent = new Intent(
+                                    PlayerActivity.this,
+                                    DriveActivity.class
+                            );
+
+                            intent.putExtra(
+                                    DriveActivity.EXTRA_OPEN_FOLDER_ID,
+                                    folderId
+                            );
+
+                            intent.putExtra(
+                                    DriveActivity.EXTRA_OPEN_FOLDER_NAME,
+                                    folderName
+                            );
+
+                            startActivity(intent);
+                            return;
+                        }
+                    }
+                }
+            }
+
+            startActivity(new Intent(
+                    PlayerActivity.this,
+                    QueueActivity.class
+            ));
         });
 
         btnShuffle.setOnClickListener(v -> {
@@ -258,10 +340,8 @@ public class PlayerActivity extends AppCompatActivity {
 
             if (currentMode == Player.REPEAT_MODE_OFF) {
                 nextMode = Player.REPEAT_MODE_ALL;
-
             } else if (currentMode == Player.REPEAT_MODE_ALL) {
                 nextMode = Player.REPEAT_MODE_ONE;
-
             } else {
                 nextMode = Player.REPEAT_MODE_OFF;
             }
@@ -270,6 +350,10 @@ public class PlayerActivity extends AppCompatActivity {
 
             updatePlayerInfo();
         });
+
+        btnSleepTimer.setOnClickListener(v ->
+                showSleepTimerDialog()
+        );
 
         seekBar.setOnSeekBarChangeListener(
                 new SeekBar.OnSeekBarChangeListener() {
@@ -300,6 +384,229 @@ public class PlayerActivity extends AppCompatActivity {
         );
     }
 
+    private void showSleepTimerDialog() {
+
+        boolean active = PlaybackService.isSleepTimerActive();
+
+        String[] options = active
+                ? new String[]{
+                "30 minutes",
+                "45 minutes",
+                "1 hour",
+                "Custom duration",
+                "Cancel active timer"
+        }
+                : new String[]{
+                "30 minutes",
+                "45 minutes",
+                "1 hour",
+                "Custom duration"
+        };
+
+        new AlertDialog.Builder(this)
+                .setTitle(active
+                        ? "Sleep Timer — " + formatRemainingTime(
+                        PlaybackService.getSleepTimerRemainingMillis())
+                        : "Set Sleep Timer")
+                .setItems(options, (dialog, which) -> {
+
+                    if (which == 0) {
+                        startSleepTimer(30);
+                    } else if (which == 1) {
+                        startSleepTimer(45);
+                    } else if (which == 2) {
+                        startSleepTimer(60);
+                    } else if (which == 3) {
+                        showCustomTimerDialog();
+                    } else if (which == 4 && active) {
+                        PlaybackService.cancelActiveSleepTimer();
+                        updateSleepTimerButton();
+
+                        Toast.makeText(
+                                this,
+                                "Sleep timer cancelled",
+                                Toast.LENGTH_SHORT
+                        ).show();
+                    }
+                })
+                .setNegativeButton("Close", null)
+                .show();
+    }
+
+    private void showCustomTimerDialog() {
+
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.HORIZONTAL);
+        layout.setPadding(24, 16, 24, 8);
+
+        EditText hoursInput = new EditText(this);
+        hoursInput.setHint("Hours");
+        hoursInput.setInputType(2);
+        hoursInput.setSingleLine(true);
+
+        EditText minutesInput = new EditText(this);
+        minutesInput.setHint("Minutes");
+        minutesInput.setInputType(2);
+        minutesInput.setSingleLine(true);
+
+        LinearLayout.LayoutParams params =
+                new LinearLayout.LayoutParams(0,
+                        LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+
+        layout.addView(hoursInput, params);
+        layout.addView(minutesInput, params);
+
+        new AlertDialog.Builder(this)
+                .setTitle("Custom Sleep Timer")
+                .setView(layout)
+                .setPositiveButton("Start", (dialog, which) -> {
+
+                    int hours = parseInput(hoursInput);
+                    int minutes = parseInput(minutesInput);
+
+                    if (hours < 0 || minutes < 0 ||
+                            minutes > 59 ||
+                            (hours == 0 && minutes == 0)) {
+
+                        Toast.makeText(
+                                this,
+                                "Enter a valid duration",
+                                Toast.LENGTH_SHORT
+                        ).show();
+
+                        return;
+                    }
+
+                    long totalMinutes =
+                            (hours * 60L) + minutes;
+
+                    if (totalMinutes > 10080) {
+                        Toast.makeText(
+                                this,
+                                "Maximum timer duration is 7 days",
+                                Toast.LENGTH_SHORT
+                        ).show();
+                        return;
+                    }
+
+                    startSleepTimer(totalMinutes);
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private int parseInput(EditText input) {
+
+        String value = input.getText().toString().trim();
+
+        if (value.isEmpty()) {
+            return 0;
+        }
+
+        try {
+            return Integer.parseInt(value);
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    private void startSleepTimer(long minutes) {
+
+        boolean started = PlaybackService.startSleepTimer(
+                minutes * 60L * 1000L
+        );
+
+        if (started) {
+
+            updateSleepTimerButton();
+
+            Toast.makeText(
+                    this,
+                    "Sleep timer started",
+                    Toast.LENGTH_SHORT
+            ).show();
+
+        } else {
+
+            Toast.makeText(
+                    this,
+                    "Playback service is not ready",
+                    Toast.LENGTH_SHORT
+            ).show();
+        }
+    }
+
+    private void updateSleepTimerButton() {
+
+        if (txtSleepTimer == null ||
+                txtSleepTimerIcon == null ||
+                btnSleepTimer == null) {
+            return;
+        }
+
+        boolean active = PlaybackService.isSleepTimerActive();
+
+        int color = getColor(
+                active ? R.color.lc_primary :
+                        R.color.lc_text_secondary
+        );
+
+        txtSleepTimerIcon.setTextColor(color);
+        txtSleepTimer.setTextColor(color);
+
+        if (active) {
+
+            long remaining =
+                    PlaybackService.getSleepTimerRemainingMillis();
+
+            txtSleepTimer.setText(
+                    formatRemainingTime(remaining)
+            );
+
+            txtSleepTimerIcon.setText("◷");
+
+            btnSleepTimer.setBackgroundResource(
+                    R.drawable.bg_player_mode_active
+            );
+
+        } else {
+
+            txtSleepTimer.setText("TIMER");
+            txtSleepTimerIcon.setText("◷");
+
+            btnSleepTimer.setBackgroundResource(
+                    R.drawable.bg_player_mode_inactive
+            );
+        }
+    }
+
+    private String formatRemainingTime(long milliseconds) {
+
+        long totalSeconds =
+                (milliseconds + 999) / 1000;
+
+        long hours = totalSeconds / 3600;
+        long minutes = (totalSeconds % 3600) / 60;
+        long seconds = totalSeconds % 60;
+
+        if (hours > 0) {
+            return String.format(
+                    Locale.getDefault(),
+                    "%d:%02d:%02d",
+                    hours,
+                    minutes,
+                    seconds
+            );
+        }
+
+        return String.format(
+                Locale.getDefault(),
+                "%02d:%02d",
+                minutes,
+                seconds
+        );
+    }
+
     private void connectToPlaybackService() {
 
         SessionToken token = new SessionToken(
@@ -325,6 +632,7 @@ public class PlayerActivity extends AppCompatActivity {
 
                 updatePlayerInfo();
                 updateProgress();
+                updateSleepTimerButton();
 
             } catch (ExecutionException | InterruptedException e) {
 

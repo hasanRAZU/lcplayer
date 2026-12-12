@@ -163,17 +163,64 @@
         android:layout_width="match_parent"
         android:layout_height="18dp"/>
 
-    <!-- Playback controls -->
+    <!-- Main playback controls -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="76dp"
         android:gravity="center"
         android:orientation="horizontal">
 
+        <!-- Previous -->
+        <TextView
+            android:id="@+id/btnPrevious"
+            android:layout_width="65dp"
+            android:layout_height="60dp"
+            android:gravity="center"
+            android:text="|◀"
+            android:textColor="@color/lc_text_primary"
+            android:textSize="23sp"
+            android:clickable="true"
+            android:focusable="true"/>
+
+        <!-- Play / Pause -->
+        <TextView
+            android:id="@+id/btnPlayPause"
+            android:layout_width="68dp"
+            android:layout_height="68dp"
+            android:gravity="center"
+            android:text="▶"
+            android:textColor="@color/lc_background"
+            android:textSize="25sp"
+            android:background="@drawable/bg_lc_play_button"
+            android:clickable="true"
+            android:focusable="true"/>
+
+        <!-- Next -->
+        <TextView
+            android:id="@+id/btnNext"
+            android:layout_width="65dp"
+            android:layout_height="60dp"
+            android:gravity="center"
+            android:text="▶|"
+            android:textColor="@color/lc_text_primary"
+            android:textSize="23sp"
+            android:clickable="true"
+            android:focusable="true"/>
+
+    </LinearLayout>
+
+    <!-- Secondary controls: Shuffle, Repeat, Timer -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="68dp"
+        android:layout_marginTop="10dp"
+        android:gravity="center"
+        android:orientation="horizontal">
+
         <!-- Shuffle -->
         <LinearLayout
             android:id="@+id/btnShuffle"
-            android:layout_width="58dp"
+            android:layout_width="68dp"
             android:layout_height="64dp"
             android:gravity="center"
             android:orientation="vertical"
@@ -202,48 +249,12 @@
 
         </LinearLayout>
 
-        <!-- Previous -->
-        <TextView
-            android:id="@+id/btnPrevious"
-            android:layout_width="52dp"
-            android:layout_height="60dp"
-            android:gravity="center"
-            android:text="|◀"
-            android:textColor="@color/lc_text_primary"
-            android:textSize="23sp"
-            android:clickable="true"
-            android:focusable="true"/>
-
-        <!-- Play / Pause -->
-        <TextView
-            android:id="@+id/btnPlayPause"
-            android:layout_width="68dp"
-            android:layout_height="68dp"
-            android:gravity="center"
-            android:text="▶"
-            android:textColor="@color/lc_background"
-            android:textSize="25sp"
-            android:background="@drawable/bg_lc_play_button"
-            android:clickable="true"
-            android:focusable="true"/>
-
-        <!-- Next -->
-        <TextView
-            android:id="@+id/btnNext"
-            android:layout_width="52dp"
-            android:layout_height="60dp"
-            android:gravity="center"
-            android:text="▶|"
-            android:textColor="@color/lc_text_primary"
-            android:textSize="23sp"
-            android:clickable="true"
-            android:focusable="true"/>
-
         <!-- Repeat -->
         <LinearLayout
             android:id="@+id/btnRepeat"
-            android:layout_width="58dp"
+            android:layout_width="68dp"
             android:layout_height="64dp"
+            android:layout_marginStart="12dp"
             android:gravity="center"
             android:orientation="vertical"
             android:background="@drawable/bg_player_mode_inactive"
@@ -267,6 +278,39 @@
                 android:textSize="9sp"
                 android:textStyle="bold"
                 android:letterSpacing="0.08"
+                android:textColor="@color/lc_text_secondary"/>
+
+        </LinearLayout>
+
+        <!-- Sleep Timer -->
+        <LinearLayout
+            android:id="@+id/btnSleepTimer"
+            android:layout_width="82dp"
+            android:layout_height="64dp"
+            android:layout_marginStart="12dp"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:background="@drawable/bg_player_mode_inactive"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="Set sleep timer">
+
+            <TextView
+                android:id="@+id/txtSleepTimerIcon"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="◷"
+                android:textSize="23sp"
+                android:textColor="@color/lc_text_secondary"/>
+
+            <TextView
+                android:id="@+id/txtSleepTimer"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="TIMER"
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.05"
                 android:textColor="@color/lc_text_secondary"/>
 
         </LinearLayout>

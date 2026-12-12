@@ -13,7 +13,7 @@ import android.widget.LinearLayout;
 import android.widget.PopupMenu;
 import android.widget.ProgressBar;
 import android.widget.TextView;
-
+import android.os.Bundle;
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.media3.common.MediaItem;
@@ -23,10 +23,12 @@ import androidx.media3.session.MediaController;
 import androidx.media3.session.SessionToken;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
-
+import android.content.Intent;
+import com.lcplayer.music.ui.player.PlayerActivity;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.common.util.concurrent.ListenableFuture;
+import com.lcplayer.music.ui.player.PlayerActivity;
 
 import com.lcplayer.music.R;
 import com.lcplayer.music.data.remote.drive.DriveExecutor;
@@ -80,7 +82,11 @@ public class DriveActivity extends AppCompatActivity {
     private boolean showingHiddenLinks = false;
 
     private final Deque<FolderEntry> folderStack = new ArrayDeque<>();
+    public static final String EXTRA_OPEN_FOLDER_ID =
+            "com.lcplayer.music.extra.OPEN_DRIVE_FOLDER_ID";
 
+    public static final String EXTRA_OPEN_FOLDER_NAME =
+            "com.lcplayer.music.extra.OPEN_DRIVE_FOLDER_NAME";
     private static class FolderEntry {
         final String id;
         final String name;
@@ -103,6 +109,23 @@ public class DriveActivity extends AppCompatActivity {
         setupBackNavigation();
 
         showLibrary();
+
+        String targetFolderId =
+                getIntent().getStringExtra(EXTRA_OPEN_FOLDER_ID);
+
+        String targetFolderName =
+                getIntent().getStringExtra(EXTRA_OPEN_FOLDER_NAME);
+
+        if (targetFolderId != null && !targetFolderId.trim().isEmpty()) {
+            String folderName = targetFolderName == null ||
+                    targetFolderName.trim().isEmpty()
+                    ? "Google Drive"
+                    : targetFolderName;
+
+            showBrowser(folderName);
+            loadFolderById(targetFolderId, folderName);
+        }
+
         connectMediaController();
     }
 
@@ -350,16 +373,29 @@ public class DriveActivity extends AppCompatActivity {
             return;
         }
 
+        Bundle navigationExtras = new Bundle();
+
+        navigationExtras.putString(
+                EXTRA_OPEN_FOLDER_ID,
+                currentFolderId
+        );
+
+        navigationExtras.putString(
+                EXTRA_OPEN_FOLDER_NAME,
+                currentFolderName
+        );
+
+        MediaMetadata metadata = new MediaMetadata.Builder()
+                .setTitle(song.getTitle())
+                .setArtist(song.getArtist())
+                .setAlbumTitle(song.getRelativePath())
+                .setExtras(navigationExtras)
+                .build();
+
         MediaItem mediaItem = new MediaItem.Builder()
                 .setUri(song.getUri())
                 .setMediaId(song.getStableKey())
-                .setMediaMetadata(
-                        new MediaMetadata.Builder()
-                                .setTitle(song.getTitle())
-                                .setArtist(song.getArtist())
-                                .setAlbumTitle(song.getRelativePath())
-                                .build()
-                )
+                .setMediaMetadata(metadata)
                 .build();
 
         mediaController.setMediaItem(mediaItem);
@@ -369,6 +405,19 @@ public class DriveActivity extends AppCompatActivity {
         txtDriveStatus.setText(
                 "Playing: " + song.getTitle()
         );
+
+        Intent intent = new Intent(
+                DriveActivity.this,
+                PlayerActivity.class
+        );
+
+        intent.addFlags(
+                Intent.FLAG_ACTIVITY_CLEAR_TOP |
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+        );
+
+        startActivity(intent);
+        finish();
     }
 
     private void openFolder(String folderId, String folderName) {
