@@ -29,7 +29,7 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.common.util.concurrent.ListenableFuture;
 import com.lcplayer.music.ui.player.PlayerActivity;
-
+import com.lcplayer.music.data.local.LocalMusicRepository;
 import com.lcplayer.music.R;
 import com.lcplayer.music.data.remote.drive.DriveExecutor;
 import com.lcplayer.music.data.remote.drive.DriveFile;
@@ -38,7 +38,8 @@ import com.lcplayer.music.data.remote.drive.DriveMusicDataSource;
 import com.lcplayer.music.data.remote.drive.DriveSavedLinkStore;
 import com.lcplayer.music.domain.model.Song;
 import com.lcplayer.music.player.PlaybackService;
-
+import com.lcplayer.music.data.remote.drive.DriveDownloadManager;
+import com.lcplayer.music.data.remote.drive.DriveFile;
 import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -80,13 +81,15 @@ public class DriveActivity extends AppCompatActivity {
     private String currentFolderName;
 
     private boolean showingHiddenLinks = false;
-
+    private DriveDownloadManager downloadManager;
     private final Deque<FolderEntry> folderStack = new ArrayDeque<>();
     public static final String EXTRA_OPEN_FOLDER_ID =
             "com.lcplayer.music.extra.OPEN_DRIVE_FOLDER_ID";
 
     public static final String EXTRA_OPEN_FOLDER_NAME =
             "com.lcplayer.music.extra.OPEN_DRIVE_FOLDER_NAME";
+    private LocalMusicRepository localMusicRepository;
+
     private static class FolderEntry {
         final String id;
         final String name;
@@ -149,8 +152,10 @@ public class DriveActivity extends AppCompatActivity {
         progressDrive = findViewById(R.id.progressDrive);
         txtDriveStatus = findViewById(R.id.txtDriveStatus);
         recyclerDriveSongs = findViewById(R.id.recyclerDriveSongs);
+        downloadManager = new DriveDownloadManager(this);
 
         dataSource = new DriveMusicDataSource();
+        localMusicRepository = new LocalMusicRepository(this);
     }
 
     private void setupLibrary() {
@@ -173,10 +178,62 @@ public class DriveActivity extends AppCompatActivity {
 
         songAdapter = new DriveSongAdapter(
                 this::playSong,
-                this::openFolder
+                this::openFolder,
+                localMusicRepository,
+                this::downloadSong
         );
 
         recyclerDriveSongs.setAdapter(songAdapter);
+    }
+
+    private void downloadSong(DriveFile file) {
+
+        if (file == null || downloadManager == null) {
+            return;
+        }
+
+        txtDriveStatus.setText(
+                "Downloading: " + file.getName()
+        );
+
+        DriveExecutor.get().execute(() -> {
+
+            try {
+
+                downloadManager.download(file);
+
+                runOnUiThread(() -> {
+
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+
+                    songAdapter.refreshLocalStatus();
+
+                    txtDriveStatus.setText(
+                            "Downloaded: " + file.getName()
+                    );
+                });
+
+            } catch (Exception e) {
+
+                runOnUiThread(() -> {
+
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+
+                    songAdapter.setDownloading(
+                            file.getId(),
+                            false
+                    );
+
+                    txtDriveStatus.setText(
+                            "Download failed: " + e.getMessage()
+                    );
+                });
+            }
+        });
     }
 
     private void setupClickListeners() {
@@ -362,63 +419,178 @@ public class DriveActivity extends AppCompatActivity {
         }, getMainExecutor());
     }
 
+
+
+
     private void playSong(Song song) {
 
         if (mediaController == null) {
-
             txtDriveStatus.setText(
                     "Player is not ready. Please try again."
             );
-
             return;
         }
 
-        Bundle navigationExtras = new Bundle();
+        if (currentFolderId == null ||
+                currentFolderId.trim().isEmpty()) {
+            txtDriveStatus.setText("Drive folder is not available.");
+            return;
+        }
 
-        navigationExtras.putString(
-                EXTRA_OPEN_FOLDER_ID,
-                currentFolderId
-        );
+        final String folderId = currentFolderId;
+        final String folderName = currentFolderName;
 
-        navigationExtras.putString(
-                EXTRA_OPEN_FOLDER_NAME,
-                currentFolderName
-        );
+        txtDriveStatus.setText("Preparing playback queue...");
 
-        MediaMetadata metadata = new MediaMetadata.Builder()
-                .setTitle(song.getTitle())
-                .setArtist(song.getArtist())
-                .setAlbumTitle(song.getRelativePath())
-                .setExtras(navigationExtras)
-                .build();
+        DriveExecutor.get().execute(() -> {
 
-        MediaItem mediaItem = new MediaItem.Builder()
-                .setUri(song.getUri())
-                .setMediaId(song.getStableKey())
-                .setMediaMetadata(metadata)
-                .build();
+            try {
+                List<Song> songs =
+                        dataSource.getSongsByFolderId(folderId);
 
-        mediaController.setMediaItem(mediaItem);
-        mediaController.prepare();
-        mediaController.play();
+                if (songs == null || songs.isEmpty()) {
+                    runOnUiThread(() ->
+                            txtDriveStatus.setText(
+                                    "No playable audio files in this folder."
+                            )
+                    );
+                    return;
+                }
 
-        txtDriveStatus.setText(
-                "Playing: " + song.getTitle()
-        );
+                List<MediaItem> mediaItems = new ArrayList<>();
+                int selectedIndex = -1;
+                boolean selectedSongIsLocal = false;
 
-        Intent intent = new Intent(
-                DriveActivity.this,
-                PlayerActivity.class
-        );
+                for (int i = 0; i < songs.size(); i++) {
 
-        intent.addFlags(
-                Intent.FLAG_ACTIVITY_CLEAR_TOP |
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP
-        );
+                    Song currentSong = songs.get(i);
 
-        startActivity(intent);
-        finish();
+                    android.net.Uri playbackUri = currentSong.getUri();
+                    boolean isLocal = false;
+
+                    // Resolve the downloaded copy using the original Drive ID.
+                    if (downloadManager != null) {
+
+                        android.net.Uri localUri =
+                                downloadManager.getDownloadedUri(
+                                        currentSong.getSourceId()
+                                );
+
+                        if (localUri != null) {
+                            playbackUri = localUri;
+                            isLocal = true;
+                        }
+                    }
+
+                    Bundle extras = new Bundle();
+
+                    extras.putString(
+                            EXTRA_OPEN_FOLDER_ID,
+                            folderId
+                    );
+
+                    extras.putString(
+                            EXTRA_OPEN_FOLDER_NAME,
+                            folderName
+                    );
+
+                    extras.putBoolean(
+                            "com.lcplayer.music.extra.IS_LOCAL_PLAYBACK",
+                            isLocal
+                    );
+
+                    MediaMetadata metadata =
+                            new MediaMetadata.Builder()
+                                    .setTitle(currentSong.getTitle())
+                                    .setArtist(currentSong.getArtist())
+                                    .setAlbumTitle(currentSong.getRelativePath())
+                                    .setExtras(extras)
+                                    .build();
+
+                    MediaItem item =
+                            new MediaItem.Builder()
+                                    .setUri(playbackUri)
+                                    .setMediaId(currentSong.getStableKey())
+                                    .setMediaMetadata(metadata)
+                                    .build();
+
+                    mediaItems.add(item);
+
+                    if (java.util.Objects.equals(
+                            song.getStableKey(),
+                            currentSong.getStableKey()
+                    )) {
+                        selectedIndex = i;
+                        selectedSongIsLocal = isLocal;
+                    }
+                }
+
+                if (selectedIndex == -1) {
+                    runOnUiThread(() ->
+                            txtDriveStatus.setText(
+                                    "Selected song was not found in the folder."
+                            )
+                    );
+                    return;
+                }
+
+                final int startIndex = selectedIndex;
+                final boolean playingLocally = selectedSongIsLocal;
+
+                runOnUiThread(() -> {
+
+                    if (isFinishing() || mediaController == null) {
+                        return;
+                    }
+
+                    mediaController.setMediaItems(
+                            mediaItems,
+                            startIndex,
+                            0L
+                    );
+
+                    mediaController.prepare();
+                    mediaController.play();
+
+                    String sourceMessage = playingLocally
+                            ? "Playing from local storage"
+                            : "Streaming from Google Drive";
+
+                    txtDriveStatus.setText(sourceMessage);
+
+                    android.widget.Toast.makeText(
+                            DriveActivity.this,
+                            sourceMessage,
+                            android.widget.Toast.LENGTH_LONG
+                    ).show();
+
+                    Intent intent = new Intent(
+                            DriveActivity.this,
+                            PlayerActivity.class
+                    );
+
+                    intent.addFlags(
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP |
+                                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    );
+
+                    startActivity(intent);
+                    finish();
+                });
+
+            } catch (IOException | JSONException e) {
+
+                runOnUiThread(() ->
+                        txtDriveStatus.setText(
+                                "Unable to prepare playback: " + e.getMessage()
+                        )
+                );
+            }
+        });
     }
+
+
+
 
     private void openFolder(String folderId, String folderName) {
 

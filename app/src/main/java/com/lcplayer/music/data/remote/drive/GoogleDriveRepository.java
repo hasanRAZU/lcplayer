@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.json.JSONException;
-
+import java.io.OutputStream;
 public class GoogleDriveRepository {
 
     private final DriveApiClient apiClient;
@@ -14,6 +14,7 @@ public class GoogleDriveRepository {
     public GoogleDriveRepository() {
         this.apiClient = new DriveApiClient();
     }
+
 
     public List<DriveFile> getFolderContents(String folderLink)
             throws IOException, JSONException {
@@ -48,5 +49,13 @@ public class GoogleDriveRepository {
         } while (pageToken != null && !pageToken.isEmpty());
 
         return allFiles;
+    }
+
+    public void downloadFile(
+            String fileId,
+            OutputStream outputStream
+    ) throws IOException {
+
+        apiClient.downloadFile(fileId, outputStream);
     }
 }

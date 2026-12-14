@@ -249,38 +249,6 @@
 
         </LinearLayout>
 
-        <!-- Repeat -->
-        <LinearLayout
-            android:id="@+id/btnRepeat"
-            android:layout_width="68dp"
-            android:layout_height="64dp"
-            android:layout_marginStart="12dp"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:background="@drawable/bg_player_mode_inactive"
-            android:clickable="true"
-            android:focusable="true"
-            android:contentDescription="Change repeat mode">
-
-            <TextView
-                android:id="@+id/txtRepeatIcon"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="↻"
-                android:textSize="25sp"
-                android:textColor="@color/lc_text_secondary"/>
-
-            <TextView
-                android:id="@+id/txtRepeatState"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="OFF"
-                android:textSize="9sp"
-                android:textStyle="bold"
-                android:letterSpacing="0.08"
-                android:textColor="@color/lc_text_secondary"/>
-
-        </LinearLayout>
 
         <!-- Sleep Timer -->
         <LinearLayout
@@ -314,6 +282,41 @@
                 android:textColor="@color/lc_text_secondary"/>
 
         </LinearLayout>
+
+        <!-- Repeat -->
+        <LinearLayout
+            android:id="@+id/btnRepeat"
+            android:layout_width="68dp"
+            android:layout_height="64dp"
+            android:layout_marginStart="12dp"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:background="@drawable/bg_player_mode_inactive"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="Change repeat mode">
+
+            <TextView
+                android:id="@+id/txtRepeatIcon"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="↻"
+                android:textSize="25sp"
+                android:textColor="@color/lc_text_secondary"/>
+
+            <TextView
+                android:id="@+id/txtRepeatState"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="OFF"
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.08"
+                android:textColor="@color/lc_text_secondary"/>
+
+        </LinearLayout>
+
+
 
     </LinearLayout>
 

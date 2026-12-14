@@ -13,7 +13,10 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
+import android.database.Cursor;
+import android.provider.MediaStore;
+import java.util.Set;
+import java.util.TreeSet;
 public class LocalMusicRepository {
 
     private static final String PREFS_NAME =
@@ -34,6 +37,56 @@ public class LocalMusicRepository {
         preferences = appContext.getSharedPreferences(
                 PREFS_NAME,
                 Context.MODE_PRIVATE
+        );
+    }
+
+    public Set<String> getAudioDisplayNames() {
+
+        Set<String> names = new TreeSet<>(
+                String.CASE_INSENSITIVE_ORDER
+        );
+
+        String[] projection = {
+                MediaStore.Audio.Media.DISPLAY_NAME
+        };
+
+        try (Cursor cursor = scannerContextQuery(projection)) {
+
+            if (cursor == null) {
+                return names;
+            }
+
+            int nameIndex = cursor.getColumnIndexOrThrow(
+                    MediaStore.Audio.Media.DISPLAY_NAME
+            );
+
+            while (cursor.moveToNext()) {
+                String name = cursor.getString(nameIndex);
+
+                if (name != null && !name.trim().isEmpty()) {
+                    names.add(name);
+                }
+            }
+
+        } catch (Exception e) {
+            android.util.Log.e(
+                    "LocalMusicRepository",
+                    "Unable to check local audio files",
+                    e
+            );
+        }
+
+        return names;
+    }
+
+    private Cursor scannerContextQuery(String[] projection) {
+
+        return scanner.getContext().getContentResolver().query(
+                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                projection,
+                null,
+                null,
+                null
         );
     }
 

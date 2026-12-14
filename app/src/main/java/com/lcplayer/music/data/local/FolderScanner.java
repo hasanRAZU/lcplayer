@@ -111,4 +111,8 @@ public class FolderScanner {
 
         return songs;
     }
+
+    public Context getContext() {
+        return context;
+    }
 }
