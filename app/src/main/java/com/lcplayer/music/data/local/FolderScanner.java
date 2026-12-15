@@ -6,6 +6,7 @@ import android.content.Context;
 import android.database.Cursor;
 import android.provider.MediaStore;
 
+import com.lcplayer.music.data.model.AudioFormatPolicy;
 import com.lcplayer.music.domain.model.Song;
 
 import java.util.ArrayList;
@@ -27,6 +28,7 @@ public class FolderScanner {
                 MediaStore.Audio.Media._ID,
                 MediaStore.Audio.Media.TITLE,
                 MediaStore.Audio.Media.ARTIST,
+                MediaStore.Audio.Media.DISPLAY_NAME,
                 MediaStore.Audio.Media.RELATIVE_PATH,
                 MediaStore.Audio.Media.DURATION
         };
@@ -55,6 +57,9 @@ public class FolderScanner {
             int artistIndex = cursor.getColumnIndexOrThrow(
                     MediaStore.Audio.Media.ARTIST);
 
+            int displayNameIndex = cursor.getColumnIndexOrThrow(
+                    MediaStore.Audio.Media.DISPLAY_NAME);
+
             int pathIndex = cursor.getColumnIndexOrThrow(
                     MediaStore.Audio.Media.RELATIVE_PATH);
 
@@ -62,6 +67,13 @@ public class FolderScanner {
                     MediaStore.Audio.Media.DURATION);
 
             while (cursor.moveToNext()) {
+
+                String displayName = cursor.getString(displayNameIndex);
+
+                // Allow only formats defined in AudioFormatPolicy.
+                if (!AudioFormatPolicy.isAllowed(displayName)) {
+                    continue;
+                }
 
                 long id = cursor.getLong(idIndex);
 

@@ -17,8 +17,10 @@ import com.lcplayer.music.data.remote.drive.DriveSongMapper;
 import com.lcplayer.music.domain.model.Song;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public class DriveSongAdapter
@@ -44,7 +46,9 @@ public class DriveSongAdapter
     private final LocalMusicRepository localRepository;
 
     private Set<String> localAudioNames = new HashSet<>();
+
     private final Set<String> downloadingIds = new HashSet<>();
+    private final Map<String, Integer> downloadProgress = new HashMap<>();
 
     public DriveSongAdapter(
             OnSongClickListener songListener,
@@ -82,11 +86,29 @@ public class DriveSongAdapter
 
     public void setDownloading(String fileId, boolean downloading) {
 
+        if (fileId == null) return;
+
         if (downloading) {
             downloadingIds.add(fileId);
+            downloadProgress.put(fileId, 0);
         } else {
             downloadingIds.remove(fileId);
+            downloadProgress.remove(fileId);
         }
+
+        notifyDataSetChanged();
+    }
+
+    public void setDownloadProgress(String fileId, int percentage) {
+
+        if (fileId == null || !downloadingIds.contains(fileId)) {
+            return;
+        }
+
+        downloadProgress.put(
+                fileId,
+                Math.max(0, Math.min(100, percentage))
+        );
 
         notifyDataSetChanged();
     }
@@ -146,13 +168,27 @@ public class DriveSongAdapter
 
                 holder.downloadButton.setAlpha(0.30f);
                 holder.downloadButton.setEnabled(false);
+                holder.downloadButton.setOnClickListener(null);
 
             } else if (downloading) {
 
-                holder.status.setText("Downloading...");
+                Integer progress = downloadProgress.get(file.getId());
 
-                holder.downloadButton.setAlpha(0.40f);
-                holder.downloadButton.setEnabled(false);
+                if (progress != null && progress > 0) {
+                    holder.status.setText("Downloading " + progress + "%");
+                } else {
+                    holder.status.setText("Downloading...");
+                }
+
+                // Keep the button clickable so the user can cancel.
+                holder.downloadButton.setAlpha(0.75f);
+                holder.downloadButton.setEnabled(true);
+
+                holder.downloadButton.setOnClickListener(v -> {
+                    if (downloadListener != null) {
+                        downloadListener.onDownloadClick(file);
+                    }
+                });
 
             } else {
 
@@ -160,6 +196,12 @@ public class DriveSongAdapter
 
                 holder.downloadButton.setAlpha(1.0f);
                 holder.downloadButton.setEnabled(true);
+
+                holder.downloadButton.setOnClickListener(v -> {
+                    if (downloadListener != null) {
+                        downloadListener.onDownloadClick(file);
+                    }
+                });
             }
 
             holder.itemView.setOnClickListener(v -> {
@@ -167,17 +209,6 @@ public class DriveSongAdapter
                     songListener.onSongClick(
                             DriveSongMapper.toSong(file)
                     );
-                }
-            });
-
-            holder.downloadButton.setOnClickListener(v -> {
-
-                if (downloadListener != null
-                        && !downloaded
-                        && !downloading) {
-
-                    setDownloading(file.getId(), true);
-                    downloadListener.onDownloadClick(file);
                 }
             });
         }

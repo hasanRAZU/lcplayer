@@ -2,11 +2,12 @@
 package com.lcplayer.music.data.remote.drive;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 
 import org.json.JSONException;
-import java.io.OutputStream;
+
 public class GoogleDriveRepository {
 
     private final DriveApiClient apiClient;
@@ -14,7 +15,6 @@ public class GoogleDriveRepository {
     public GoogleDriveRepository() {
         this.apiClient = new DriveApiClient();
     }
-
 
     public List<DriveFile> getFolderContents(String folderLink)
             throws IOException, JSONException {
@@ -53,9 +53,16 @@ public class GoogleDriveRepository {
 
     public void downloadFile(
             String fileId,
-            OutputStream outputStream
+            OutputStream outputStream,
+            DriveApiClient.DownloadProgressListener progressListener,
+            DriveApiClient.DownloadHandle downloadHandle
     ) throws IOException {
 
-        apiClient.downloadFile(fileId, outputStream);
+        apiClient.downloadFile(
+                fileId,
+                outputStream,
+                progressListener,
+                downloadHandle
+        );
     }
 }

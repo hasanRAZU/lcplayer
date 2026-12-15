@@ -2,13 +2,15 @@
 package com.lcplayer.music.data.remote.drive;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 
+import okhttp3.Call;
 import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
-import java.io.InputStream;
-import java.io.OutputStream;
+
 public final class DriveApiClient {
 
     private static final String BASE_URL =
@@ -18,6 +20,42 @@ public final class DriveApiClient {
 
     public DriveApiClient() {
         this.httpClient = new OkHttpClient();
+    }
+
+    public interface DownloadProgressListener {
+        void onProgress(long downloadedBytes, long totalBytes);
+    }
+
+    public static final class DownloadHandle {
+
+        private volatile Call call;
+        private volatile boolean cancelled = false;
+
+        public void cancel() {
+            cancelled = true;
+
+            Call currentCall = call;
+
+            if (currentCall != null) {
+                currentCall.cancel();
+            }
+        }
+
+        public boolean isCancelled() {
+            return cancelled;
+        }
+
+        private void attach(Call newCall) {
+            call = newCall;
+
+            if (cancelled) {
+                newCall.cancel();
+            }
+        }
+
+        private void detach() {
+            call = null;
+        }
     }
 
     public String get(String endpoint) throws IOException {
@@ -73,11 +111,11 @@ public final class DriveApiClient {
         return executeRequest(builder.build());
     }
 
-
-
     public void downloadFile(
             String fileId,
-            OutputStream outputStream
+            OutputStream outputStream,
+            DownloadProgressListener progressListener,
+            DownloadHandle downloadHandle
     ) throws IOException {
 
         if (fileId == null || fileId.trim().isEmpty()) {
@@ -86,6 +124,14 @@ public final class DriveApiClient {
 
         if (outputStream == null) {
             throw new IOException("Download output is unavailable");
+        }
+
+        if (downloadHandle == null) {
+            throw new IOException("Download handle is unavailable");
+        }
+
+        if (downloadHandle.isCancelled()) {
+            throw new IOException("Download cancelled");
         }
 
         HttpUrl url = HttpUrl.parse(BASE_URL + "files");
@@ -103,13 +149,21 @@ public final class DriveApiClient {
         Request request = new Request.Builder()
                 .url(requestUrl)
                 .header("X-Android-Package", "com.lcplayer.music")
-                .header("X-Android-Cert",
-                        "6508B4C6C0AE2AF950E2C9E1BC63925621398229")
+                .header(
+                        "X-Android-Cert",
+                        "6508B4C6C0AE2AF950E2C9E1BC63925621398229"
+                )
                 .get()
                 .build();
 
-        try (Response response =
-                     httpClient.newCall(request).execute()) {
+        Call call = httpClient.newCall(request);
+        downloadHandle.attach(call);
+
+        try (Response response = call.execute()) {
+
+            if (downloadHandle.isCancelled()) {
+                throw new IOException("Download cancelled");
+            }
 
             if (!response.isSuccessful()) {
                 String error = response.body() != null
@@ -128,6 +182,9 @@ public final class DriveApiClient {
                 throw new IOException("Empty download response");
             }
 
+            long totalBytes = response.body().contentLength();
+            long downloadedBytes = 0L;
+
             try (InputStream input =
                          response.body().byteStream()) {
 
@@ -135,20 +192,45 @@ public final class DriveApiClient {
                 int bytesRead;
 
                 while ((bytesRead = input.read(buffer)) != -1) {
+
+                    if (downloadHandle.isCancelled()) {
+                        throw new IOException("Download cancelled");
+                    }
+
                     outputStream.write(buffer, 0, bytesRead);
+
+                    downloadedBytes += bytesRead;
+
+                    if (progressListener != null) {
+                        progressListener.onProgress(
+                                downloadedBytes,
+                                totalBytes
+                        );
+                    }
+                }
+
+                if (downloadHandle.isCancelled()) {
+                    throw new IOException("Download cancelled");
                 }
 
                 outputStream.flush();
             }
+
+        } finally {
+            downloadHandle.detach();
         }
     }
+
     private String executeRequest(HttpUrl url)
             throws IOException {
 
         Request request = new Request.Builder()
                 .url(url)
                 .header("X-Android-Package", "com.lcplayer.music")
-                .header("X-Android-Cert", "6508B4C6C0AE2AF950E2C9E1BC63925621398229")
+                .header(
+                        "X-Android-Cert",
+                        "6508B4C6C0AE2AF950E2C9E1BC63925621398229"
+                )
                 .get()
                 .build();
 
@@ -172,5 +254,4 @@ public final class DriveApiClient {
             return responseBody;
         }
     }
-
 }

@@ -1,0 +1,24 @@
+
+
+<resources>
+
+    <style name="Base.Theme.LCPlayer"
+        parent="Theme.Material3.Dark.NoActionBar">
+
+        <item name="colorPrimary">@color/lc_primary</item>
+        <item name="colorSecondary">@color/lc_primary_dark</item>
+
+        <item name="android:colorAccent">@color/lc_primary</item>
+        <item name="android:windowBackground">@color/lc_background</item>
+        <item name="android:navigationBarColor">@color/lc_background</item>
+        <item name="android:statusBarColor">@color/lc_background</item>
+
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+
+    </style>
+
+    <style name="Theme.LCPlayer"
+        parent="Base.Theme.LCPlayer" />
+
+</resources>

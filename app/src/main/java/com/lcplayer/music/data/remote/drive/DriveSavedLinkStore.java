@@ -17,7 +17,7 @@ public final class DriveSavedLinkStore {
     private static final String KEY_LINKS = "custom_links";
     private static final String KEY_PRESET_HIDDEN = "preset_hidden";
 
-    public static final String PRESET_LABEL = "Raju Favourite Songs";
+    public static final String PRESET_LABEL = "My Favourite Songs";
 
     public static final String PRESET_URL =
             "https://drive.google.com/drive/folders/1ygYFnC57pb9DE7av6LludCBeBJRX8jme";

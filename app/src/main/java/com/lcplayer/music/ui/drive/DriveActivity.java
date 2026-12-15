@@ -45,7 +45,10 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import com.lcplayer.music.data.remote.drive.DriveApiClient;
 
+import java.util.HashMap;
+import java.util.Map;
 import org.json.JSONException;
 
 @UnstableApi
@@ -82,6 +85,9 @@ public class DriveActivity extends AppCompatActivity {
 
     private boolean showingHiddenLinks = false;
     private DriveDownloadManager downloadManager;
+    private final Map<String, DriveApiClient.DownloadHandle>
+            activeDownloads = new HashMap<>();
+
     private final Deque<FolderEntry> folderStack = new ArrayDeque<>();
     public static final String EXTRA_OPEN_FOLDER_ID =
             "com.lcplayer.music.extra.OPEN_DRIVE_FOLDER_ID";
@@ -192,6 +198,31 @@ public class DriveActivity extends AppCompatActivity {
             return;
         }
 
+        String fileId = file.getId();
+
+        // If already downloading, clicking again cancels it.
+        DriveApiClient.DownloadHandle existingHandle =
+                activeDownloads.get(fileId);
+
+        if (existingHandle != null) {
+
+            existingHandle.cancel();
+
+            txtDriveStatus.setText(
+                    "Cancelling download: " + file.getName()
+            );
+
+            return;
+        }
+
+        // Start a new download.
+        DriveApiClient.DownloadHandle downloadHandle =
+                new DriveApiClient.DownloadHandle();
+
+        activeDownloads.put(fileId, downloadHandle);
+
+        songAdapter.setDownloading(fileId, true);
+
         txtDriveStatus.setText(
                 "Downloading: " + file.getName()
         );
@@ -200,40 +231,97 @@ public class DriveActivity extends AppCompatActivity {
 
             try {
 
-                downloadManager.download(file);
+                downloadManager.download(
+                        file,
 
-                runOnUiThread(() -> {
+                        percentage -> runOnUiThread(() -> {
 
-                    if (isFinishing() || isDestroyed()) {
-                        return;
-                    }
+                            if (isFinishing() || isDestroyed()) {
+                                return;
+                            }
 
-                    songAdapter.refreshLocalStatus();
+                            songAdapter.setDownloadProgress(
+                                    fileId,
+                                    percentage
+                            );
 
-                    txtDriveStatus.setText(
-                            "Downloaded: " + file.getName()
-                    );
-                });
+                            if (percentage >= 0) {
+                                txtDriveStatus.setText(
+                                        "Downloading " + file.getName()
+                                                + " — " + percentage + "%"
+                                );
+                            }
+                        }),
+
+                        downloadHandle
+                );
+
+                runOnUiThread(() ->
+                        finishDownload(
+                                file,
+                                downloadHandle,
+                                true,
+                                null
+                        )
+                );
 
             } catch (Exception e) {
 
-                runOnUiThread(() -> {
-
-                    if (isFinishing() || isDestroyed()) {
-                        return;
-                    }
-
-                    songAdapter.setDownloading(
-                            file.getId(),
-                            false
-                    );
-
-                    txtDriveStatus.setText(
-                            "Download failed: " + e.getMessage()
-                    );
-                });
+                runOnUiThread(() ->
+                        finishDownload(
+                                file,
+                                downloadHandle,
+                                false,
+                                e.getMessage()
+                        )
+                );
             }
         });
+    }
+
+    private void finishDownload(
+            DriveFile file,
+            DriveApiClient.DownloadHandle handle,
+            boolean success,
+            String errorMessage
+    ) {
+
+        String fileId = file.getId();
+
+        // Remove only the handle belonging to this download.
+        if (activeDownloads.get(fileId) == handle) {
+            activeDownloads.remove(fileId);
+        }
+
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+
+        songAdapter.setDownloading(fileId, false);
+
+        if (success) {
+
+            songAdapter.refreshLocalStatus();
+
+            txtDriveStatus.setText(
+                    "Downloaded: " + file.getName()
+            );
+
+        } else if (handle.isCancelled()) {
+
+            txtDriveStatus.setText(
+                    "Download cancelled: " + file.getName()
+            );
+
+        } else {
+
+            txtDriveStatus.setText(
+                    "Download failed: "
+                            + (errorMessage == null
+                            ? "Unknown error"
+                            : errorMessage)
+            );
+        }
     }
 
     private void setupClickListeners() {

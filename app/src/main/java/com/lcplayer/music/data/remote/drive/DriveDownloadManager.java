@@ -5,7 +5,6 @@ import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.res.AssetFileDescriptor;
-import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
@@ -23,16 +22,33 @@ public final class DriveDownloadManager {
     private final GoogleDriveRepository repository;
     private final DriveDownloadStore downloadStore;
 
+    public interface DownloadProgressListener {
+        // Percentage: 0-100, or -1 when total size is unknown.
+        void onProgress(int percentage);
+    }
+
     public DriveDownloadManager(Context context) {
         this.context = context.getApplicationContext();
         this.repository = new GoogleDriveRepository();
         this.downloadStore = new DriveDownloadStore(context);
     }
 
-    public Uri download(DriveFile file) throws IOException {
+    public Uri download(
+            DriveFile file,
+            DownloadProgressListener progressListener,
+            DriveApiClient.DownloadHandle downloadHandle
+    ) throws IOException {
 
         if (file == null || !file.isAudio()) {
             throw new IOException("Invalid audio file.");
+        }
+
+        if (downloadHandle == null) {
+            throw new IOException("Download handle is unavailable.");
+        }
+
+        if (downloadHandle.isCancelled()) {
+            throw new IOException("Download cancelled.");
         }
 
         ContentResolver resolver = context.getContentResolver();
@@ -75,6 +91,10 @@ public final class DriveDownloadManager {
 
         try {
 
+            if (downloadHandle.isCancelled()) {
+                throw new IOException("Download cancelled.");
+            }
+
             OutputStream outputStream =
                     resolver.openOutputStream(downloadUri, "w");
 
@@ -85,10 +105,33 @@ public final class DriveDownloadManager {
             }
 
             try (OutputStream stream = outputStream) {
+
                 repository.downloadFile(
                         file.getId(),
-                        stream
+                        stream,
+                        (downloadedBytes, totalBytes) -> {
+
+                            if (progressListener != null) {
+
+                                int percentage = -1;
+
+                                if (totalBytes > 0) {
+                                    percentage = (int) Math.min(
+                                            100,
+                                            (downloadedBytes * 100L)
+                                                    / totalBytes
+                                    );
+                                }
+
+                                progressListener.onProgress(percentage);
+                            }
+                        },
+                        downloadHandle
                 );
+            }
+
+            if (downloadHandle.isCancelled()) {
+                throw new IOException("Download cancelled.");
             }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -114,25 +157,33 @@ public final class DriveDownloadManager {
                 }
             }
 
-            // Save the original Drive ID against its local URI.
+            if (downloadHandle.isCancelled()) {
+                throw new IOException("Download cancelled.");
+            }
+
             downloadStore.save(file.getId(), downloadUri);
 
             completed = true;
+
+            if (progressListener != null) {
+                progressListener.onProgress(100);
+            }
 
             return downloadUri;
 
         } finally {
 
             if (!completed) {
+
+                // Remove any incomplete or cancelled local file.
                 resolver.delete(downloadUri, null, null);
+
+                // Do not leave an old or invalid mapping.
+                downloadStore.remove(file.getId());
             }
         }
     }
 
-    /**
-     * Returns the local URI only if the downloaded file
-     * still exists and can be opened.
-     */
     public Uri getDownloadedUri(String driveFileId) {
 
         Uri localUri = downloadStore.getLocalUri(driveFileId);
@@ -159,7 +210,6 @@ public final class DriveDownloadManager {
 
         } catch (Exception e) {
 
-            // Remove invalid mapping so playback can use Drive.
             downloadStore.remove(driveFileId);
             return null;
         }
