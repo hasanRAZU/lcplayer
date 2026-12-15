@@ -1,3 +1,4 @@
+
 <androidx.constraintlayout.widget.ConstraintLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -11,23 +12,24 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <!-- Main Scrollable Content -->
+        <!-- Scrollable Home Content -->
         <ScrollView
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
             android:fillViewport="true"
             android:clipToPadding="false"
-            android:scrollbars="none">
+            android:scrollbars="none"
+            android:overScrollMode="never">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:paddingStart="22dp"
-                android:paddingEnd="22dp"
-                android:paddingTop="26dp"
-                android:paddingBottom="20dp">
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:paddingTop="20dp"
+                android:paddingBottom="16dp">
 
                 <!-- Branding -->
                 <LinearLayout
@@ -42,50 +44,53 @@
                         android:layout_weight="1"
                         android:text="LCPlayer"
                         android:textColor="@color/lc_text_primary"
-                        android:textSize="28sp"
+                        android:textSize="26sp"
                         android:textStyle="bold"
                         android:letterSpacing="-0.03"/>
 
                     <TextView
-                        android:layout_width="100dp"
+                        android:layout_width="wrap_content"
                         android:layout_height="42dp"
+                        android:minWidth="88dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
                         android:gravity="center"
-                        android:text="Mizan-Anni"
+                        android:text="Local &amp; Cloud"
                         android:textColor="@color/lc_primary"
-                        android:textSize="15sp"
+                        android:textSize="14sp"
                         android:textStyle="bold"
                         android:background="@drawable/bg_lc_icon"/>
 
                 </LinearLayout>
 
-                <!-- Welcome -->
+                <!-- Developer -->
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="8dp"
                     android:text="Developed By Nikhat Jahan"
                     android:textColor="@color/lc_primary"
                     android:textSize="12sp"
                     android:textStyle="bold"
-                    android:letterSpacing="0.18"/>
+                    android:letterSpacing="0.12"/>
 
-
-                <!-- Music Sources Heading -->
+                <!-- Library Heading -->
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="34dp"
+                    android:layout_marginTop="28dp"
                     android:text="Your Library"
                     android:textColor="@color/lc_text_primary"
                     android:textSize="20sp"
                     android:textStyle="bold"/>
 
-                <!-- Local Folders Card -->
+                <!-- Local Folders -->
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/cardFolders"
                     android:layout_width="match_parent"
-                    android:layout_height="112dp"
-                    android:layout_marginTop="16dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="104dp"
+                    android:layout_marginTop="14dp"
                     android:clickable="true"
                     android:focusable="true"
                     app:cardBackgroundColor="@color/lc_surface"
@@ -98,22 +103,22 @@
                         android:layout_height="match_parent"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:padding="20dp">
+                        android:padding="16dp">
 
                         <TextView
-                            android:layout_width="54dp"
-                            android:layout_height="54dp"
+                            android:layout_width="50dp"
+                            android:layout_height="50dp"
                             android:gravity="center"
                             android:text="♫"
                             android:textColor="@color/lc_primary"
-                            android:textSize="30sp"
+                            android:textSize="28sp"
                             android:background="@drawable/bg_lc_icon"/>
 
                         <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:layout_marginStart="17dp"
+                            android:layout_marginStart="14dp"
                             android:orientation="vertical">
 
                             <TextView
@@ -121,11 +126,11 @@
                                 android:layout_height="wrap_content"
                                 android:text="Local Folders"
                                 android:textColor="@color/lc_text_primary"
-                                android:textSize="17sp"
+                                android:textSize="16sp"
                                 android:textStyle="bold"/>
 
                             <TextView
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="5dp"
                                 android:text="Browse music on your device"
@@ -139,18 +144,19 @@
                             android:layout_height="wrap_content"
                             android:text="›"
                             android:textColor="@color/lc_text_secondary"
-                            android:textSize="28sp"/>
+                            android:textSize="26sp"/>
 
                     </LinearLayout>
 
                 </com.google.android.material.card.MaterialCardView>
 
-                <!-- Favourites Card -->
+                <!-- Favourites -->
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/cardFavourites"
                     android:layout_width="match_parent"
-                    android:layout_height="100dp"
-                    android:layout_marginTop="12dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="96dp"
+                    android:layout_marginTop="10dp"
                     android:clickable="true"
                     android:focusable="true"
                     app:cardBackgroundColor="@color/lc_surface"
@@ -163,11 +169,11 @@
                         android:layout_height="match_parent"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:padding="20dp">
+                        android:padding="16dp">
 
                         <TextView
-                            android:layout_width="54dp"
-                            android:layout_height="54dp"
+                            android:layout_width="50dp"
+                            android:layout_height="50dp"
                             android:gravity="center"
                             android:text="♥"
                             android:textColor="@color/lc_primary"
@@ -178,7 +184,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:layout_marginStart="17dp"
+                            android:layout_marginStart="14dp"
                             android:orientation="vertical">
 
                             <TextView
@@ -186,11 +192,11 @@
                                 android:layout_height="wrap_content"
                                 android:text="Favourites"
                                 android:textColor="@color/lc_text_primary"
-                                android:textSize="17sp"
+                                android:textSize="16sp"
                                 android:textStyle="bold"/>
 
                             <TextView
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="5dp"
                                 android:text="Your personally selected songs"
@@ -204,19 +210,19 @@
                             android:layout_height="wrap_content"
                             android:text="›"
                             android:textColor="@color/lc_text_secondary"
-                            android:textSize="28sp"/>
+                            android:textSize="26sp"/>
 
                     </LinearLayout>
 
                 </com.google.android.material.card.MaterialCardView>
 
-
-
+                <!-- Playlists -->
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/cardPlaylists"
                     android:layout_width="match_parent"
-                    android:layout_height="100dp"
-                    android:layout_marginTop="12dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="96dp"
+                    android:layout_marginTop="10dp"
                     android:clickable="true"
                     android:focusable="true"
                     app:cardBackgroundColor="@color/lc_surface"
@@ -229,11 +235,11 @@
                         android:layout_height="match_parent"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:padding="20dp">
+                        android:padding="16dp">
 
                         <TextView
-                            android:layout_width="54dp"
-                            android:layout_height="54dp"
+                            android:layout_width="50dp"
+                            android:layout_height="50dp"
                             android:gravity="center"
                             android:text="♫"
                             android:textColor="@color/lc_primary"
@@ -244,7 +250,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:layout_marginStart="17dp"
+                            android:layout_marginStart="14dp"
                             android:orientation="vertical">
 
                             <TextView
@@ -252,11 +258,11 @@
                                 android:layout_height="wrap_content"
                                 android:text="Playlists"
                                 android:textColor="@color/lc_text_primary"
-                                android:textSize="17sp"
+                                android:textSize="16sp"
                                 android:textStyle="bold"/>
 
                             <TextView
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="5dp"
                                 android:text="Create your own music collections"
@@ -270,26 +276,19 @@
                             android:layout_height="wrap_content"
                             android:text="›"
                             android:textColor="@color/lc_text_secondary"
-                            android:textSize="28sp"/>
+                            android:textSize="26sp"/>
 
                     </LinearLayout>
 
                 </com.google.android.material.card.MaterialCardView>
 
-
-
-
-
-
-
-
-
-                <!-- Google Drive Card -->
+                <!-- Google Drive -->
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/cardDrive"
                     android:layout_width="match_parent"
-                    android:layout_height="100dp"
-                    android:layout_marginTop="12dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="96dp"
+                    android:layout_marginTop="10dp"
                     android:clickable="true"
                     android:focusable="true"
                     app:cardBackgroundColor="@color/lc_surface"
@@ -302,11 +301,11 @@
                         android:layout_height="match_parent"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:padding="20dp">
+                        android:padding="16dp">
 
                         <TextView
-                            android:layout_width="54dp"
-                            android:layout_height="54dp"
+                            android:layout_width="50dp"
+                            android:layout_height="50dp"
                             android:gravity="center"
                             android:text="☁"
                             android:textColor="@color/lc_primary"
@@ -317,7 +316,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:layout_marginStart="17dp"
+                            android:layout_marginStart="14dp"
                             android:orientation="vertical">
 
                             <TextView
@@ -325,11 +324,11 @@
                                 android:layout_height="wrap_content"
                                 android:text="Google Drive"
                                 android:textColor="@color/lc_text_primary"
-                                android:textSize="17sp"
+                                android:textSize="16sp"
                                 android:textStyle="bold"/>
 
                             <TextView
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="5dp"
                                 android:text="Listen to shared music"
@@ -343,13 +342,12 @@
                             android:layout_height="wrap_content"
                             android:text="›"
                             android:textColor="@color/lc_text_secondary"
-                            android:textSize="28sp"/>
+                            android:textSize="26sp"/>
 
                     </LinearLayout>
 
                 </com.google.android.material.card.MaterialCardView>
 
-                <!-- Bottom spacing -->
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="12dp"/>
@@ -358,16 +356,17 @@
 
         </ScrollView>
 
-        <!-- Mini Player Placeholder -->
+        <!-- Mini Player -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/miniPlayerCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="76dp"
+            android:layout_marginStart="10dp"
+            android:layout_marginEnd="10dp"
+            android:layout_marginBottom="6dp"
             android:clickable="true"
             android:focusable="true"
-            android:layout_width="match_parent"
-            android:layout_height="85dp"
-            android:layout_marginStart="12dp"
-            android:layout_marginEnd="12dp"
-            android:layout_marginBottom="8dp"
             app:cardBackgroundColor="@color/lc_surface_light"
             app:cardCornerRadius="16dp"
             app:cardElevation="0dp"
@@ -376,10 +375,11 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
+                android:minHeight="76dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingStart="15dp"
-                android:paddingEnd="18dp">
+                android:paddingStart="12dp"
+                android:paddingEnd="16dp">
 
                 <TextView
                     android:layout_width="40dp"
@@ -394,32 +394,37 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:layout_marginStart="12dp"
+                    android:layout_marginStart="10dp"
                     android:orientation="vertical">
 
                     <TextView
                         android:id="@+id/txtMiniPlayerTitle"
-                        android:layout_width="wrap_content"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="Nothing playing"
                         android:textColor="@color/lc_text_primary"
                         android:textSize="14sp"
-                        android:textStyle="bold"/>
+                        android:textStyle="bold"
+                        android:maxLines="1"
+                        android:ellipsize="end"/>
 
                     <TextView
                         android:id="@+id/txtMiniPlayerArtist"
-                        android:layout_width="wrap_content"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="Choose a song to get started"
                         android:textColor="@color/lc_text_secondary"
-                        android:textSize="11sp"/>
+                        android:textSize="11sp"
+                        android:maxLines="1"
+                        android:ellipsize="end"/>
 
                 </LinearLayout>
 
                 <TextView
                     android:id="@+id/btnMiniPlayerPlayPause"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:gravity="center"
                     android:text="▶"
                     android:textColor="@color/lc_text_secondary"
                     android:textSize="19sp"/>

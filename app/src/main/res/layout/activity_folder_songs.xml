@@ -1,60 +1,74 @@
 
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="@color/lc_background"
-    android:padding="20dp">
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp"
+    android:paddingTop="12dp">
 
+    <!-- Folder title -->
     <TextView
         android:id="@+id/txtCurrentFolder"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="Folder"
         android:textColor="@color/lc_text_primary"
-        android:textSize="24sp"
+        android:textSize="23sp"
         android:textStyle="bold"
         android:maxLines="2"
         android:ellipsize="end"/>
 
+    <!-- Song count -->
     <TextView
         android:id="@+id/txtSongTotal"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="7dp"
+        android:layout_marginTop="5dp"
         android:text="0 songs"
         android:textColor="@color/lc_text_secondary"
         android:textSize="13sp"/>
 
+    <!-- Loading -->
     <ProgressBar
         android:id="@+id/progressSongs"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
-        android:layout_marginTop="25dp"/>
+        android:layout_marginTop="18dp"/>
 
+    <!-- Empty state -->
     <TextView
         android:id="@+id/txtEmptySongs"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center"
-        android:layout_marginTop="40dp"
+        android:padding="16dp"
+        android:layout_marginTop="20dp"
         android:text="No songs found"
         android:textColor="@color/lc_text_secondary"
+        android:textSize="15sp"
         android:visibility="gone"/>
 
+    <!-- Songs list -->
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:layout_marginTop="15dp"
-        android:scrollbars="none">
+        android:layout_marginTop="12dp"
+        android:clipToPadding="false"
+        android:fillViewport="true"
+        android:scrollbars="none"
+        android:overScrollMode="never">
 
         <LinearLayout
             android:id="@+id/songContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"/>
+            android:orientation="vertical"
+            android:paddingBottom="16dp"/>
 
     </ScrollView>
 

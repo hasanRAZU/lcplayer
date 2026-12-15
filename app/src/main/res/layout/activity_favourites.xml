@@ -1,4 +1,3 @@
-<?xml version="1.0" encoding="utf-8"?>
 
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
@@ -6,20 +5,22 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="@color/lc_background"
-    android:paddingStart="20dp"
-    android:paddingEnd="20dp"
-    android:paddingTop="24dp">
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp"
+    android:paddingTop="12dp">
 
+    <!-- Header -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:minHeight="52dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
         <TextView
             android:id="@+id/btnBack"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:gravity="center"
             android:text="‹"
             android:textSize="32sp"
@@ -33,40 +34,48 @@
             android:layout_weight="1"
             android:text="Favourites"
             android:textColor="@color/lc_text_primary"
-            android:textSize="25sp"
-            android:textStyle="bold"/>
+            android:textSize="23sp"
+            android:textStyle="bold"
+            android:maxLines="1"
+            android:ellipsize="end"/>
 
         <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:gravity="center"
             android:text="♥"
             android:textSize="25sp"
             android:textColor="@color/lc_primary"/>
 
     </LinearLayout>
 
+    <!-- Song count -->
     <TextView
         android:id="@+id/txtFavouriteCount"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="6dp"
         android:text="0 songs"
         android:textColor="@color/lc_text_secondary"
         android:textSize="13sp"/>
 
+    <!-- Loading -->
     <ProgressBar
         android:id="@+id/progressFavourites"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
-        android:layout_marginTop="20dp"
+        android:layout_marginTop="16dp"
         android:visibility="gone"/>
 
+    <!-- Empty state -->
     <TextView
         android:id="@+id/txtEmptyFavourites"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="60dp"
+        android:layout_marginTop="24dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
         android:gravity="center"
         android:text="No favourites yet.\nTap the heart beside a song to save it here."
         android:textColor="@color/lc_text_secondary"
@@ -74,20 +83,23 @@
         android:lineSpacingExtra="5dp"
         android:visibility="gone"/>
 
+    <!-- Favourite songs -->
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:layout_marginTop="20dp"
+        android:layout_marginTop="12dp"
         android:clipToPadding="false"
-        android:scrollbars="none">
+        android:fillViewport="true"
+        android:scrollbars="none"
+        android:overScrollMode="never">
 
         <LinearLayout
             android:id="@+id/favouritesContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingBottom="20dp"/>
+            android:paddingBottom="16dp"/>
 
     </ScrollView>
 

@@ -4,7 +4,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="12dp"
+    android:layout_marginBottom="10dp"
     app:cardBackgroundColor="@color/lc_surface"
     app:cardCornerRadius="16dp"
     app:cardElevation="0dp"
@@ -12,25 +12,30 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="85dp"
+        android:layout_height="wrap_content"
+        android:minHeight="76dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:padding="15dp">
+        android:paddingStart="12dp"
+        android:paddingEnd="10dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="12dp">
 
         <TextView
-            android:layout_width="48dp"
-            android:layout_height="48dp"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
             android:gravity="center"
             android:text="♫"
             android:textColor="@color/lc_primary"
-            android:textSize="27sp"
+            android:textSize="25sp"
             android:background="@drawable/bg_lc_icon"/>
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginStart="15dp"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="6dp"
             android:orientation="vertical">
 
             <TextView
@@ -39,26 +44,29 @@
                 android:layout_height="wrap_content"
                 android:text="Folder name"
                 android:textColor="@color/lc_text_primary"
-                android:textSize="16sp"
+                android:textSize="15sp"
                 android:textStyle="bold"
-                android:maxLines="1"
+                android:maxLines="2"
                 android:ellipsize="end"/>
 
             <TextView
                 android:id="@+id/txtSongCount"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="5dp"
                 android:text="0 audio files"
                 android:textColor="@color/lc_text_secondary"
-                android:textSize="12sp"/>
+                android:textSize="12sp"
+                android:maxLines="1"
+                android:ellipsize="end"/>
 
         </LinearLayout>
 
         <TextView
             android:id="@+id/btnFolderVisibility"
             android:layout_width="wrap_content"
-            android:layout_height="38dp"
+            android:layout_height="40dp"
+            android:minWidth="48dp"
             android:gravity="center"
             android:paddingStart="10dp"
             android:paddingEnd="10dp"

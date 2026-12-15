@@ -1,78 +1,97 @@
 
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="@color/lc_background"
-    android:padding="20dp">
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp"
+    android:paddingTop="12dp">
 
+    <!-- Header -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical">
+        android:minHeight="54dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
         <TextView
             android:id="@+id/btnHiddenBack"
-            android:layout_width="45dp"
-            android:layout_height="45dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:gravity="center"
             android:text="‹"
             android:textColor="@color/lc_primary"
             android:textSize="32sp"
             android:background="@drawable/bg_lc_icon"
             android:clickable="true"
-            android:focusable="true"/>
+            android:focusable="true"
+            android:contentDescription="Back"/>
 
         <TextView
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="14dp"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
             android:text="Hidden Folders"
             android:textColor="@color/lc_text_primary"
-            android:textSize="24sp"
-            android:textStyle="bold"/>
+            android:textSize="23sp"
+            android:textStyle="bold"
+            android:maxLines="1"
+            android:ellipsize="end"/>
 
     </LinearLayout>
 
+    <!-- Folder count -->
     <TextView
         android:id="@+id/txtHiddenFolderCount"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="6dp"
         android:text="Loading hidden folders..."
         android:textColor="@color/lc_text_secondary"
         android:textSize="13sp"/>
 
+    <!-- Loading -->
     <ProgressBar
         android:id="@+id/progressHiddenFolders"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
-        android:layout_marginTop="30dp"/>
+        android:layout_marginTop="20dp"/>
 
+    <!-- Empty state -->
     <TextView
         android:id="@+id/txtEmptyHiddenFolders"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="50dp"
+        android:layout_marginTop="24dp"
+        android:padding="12dp"
         android:gravity="center"
         android:text="No hidden folders"
         android:textColor="@color/lc_text_secondary"
-        android:textSize="16sp"
+        android:textSize="15sp"
         android:visibility="gone"/>
 
+    <!-- Hidden folder list -->
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:layout_marginTop="15dp"
-        android:scrollbars="none">
+        android:layout_marginTop="12dp"
+        android:clipToPadding="false"
+        android:fillViewport="true"
+        android:scrollbars="none"
+        android:overScrollMode="never">
 
         <LinearLayout
             android:id="@+id/hiddenFolderContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"/>
+            android:orientation="vertical"
+            android:paddingBottom="16dp"/>
 
     </ScrollView>
 

@@ -6,24 +6,28 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="@color/lc_background"
-    android:paddingStart="20dp"
-    android:paddingEnd="20dp">
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp"
+    android:paddingTop="8dp">
 
+    <!-- Header -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="60dp"
+        android:layout_height="wrap_content"
+        android:minHeight="56dp"
         android:gravity="center_vertical">
 
         <TextView
             android:id="@+id/btnPlaylistsBack"
-            android:layout_width="45dp"
-            android:layout_height="45dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:gravity="center"
             android:text="‹"
             android:textSize="34sp"
             android:textColor="@color/lc_text_primary"
             android:clickable="true"
-            android:focusable="true"/>
+            android:focusable="true"
+            android:contentDescription="Back"/>
 
         <TextView
             android:layout_width="0dp"
@@ -37,8 +41,8 @@
 
         <TextView
             android:id="@+id/btnCreatePlaylist"
-            android:layout_width="45dp"
-            android:layout_height="45dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:gravity="center"
             android:text="+"
             android:textSize="28sp"
@@ -49,38 +53,45 @@
 
     </LinearLayout>
 
+    <!-- Description -->
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:layout_marginBottom="16dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="12dp"
         android:text="Your personal music collections"
         android:textSize="13sp"
         android:textColor="@color/lc_text_secondary"/>
 
+    <!-- Empty state -->
     <TextView
         android:id="@+id/txtPlaylistsEmpty"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:gravity="center"
+        android:padding="16dp"
         android:text="No playlists yet.\nTap + to create your first playlist."
         android:textSize="15sp"
         android:textColor="@color/lc_text_secondary"
         android:visibility="gone"/>
 
+    <!-- Playlist list -->
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:fillViewport="true">
+        android:fillViewport="true"
+        android:clipToPadding="false"
+        android:scrollbars="none"
+        android:overScrollMode="never">
 
         <LinearLayout
             android:id="@+id/playlistsContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingBottom="20dp"/>
+            android:paddingBottom="16dp"/>
 
     </ScrollView>
 
