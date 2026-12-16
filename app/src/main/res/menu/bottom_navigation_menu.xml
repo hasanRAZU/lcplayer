@@ -1,24 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
 
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
 
     <item
-        android:id="@+id/nav_folders"
-        android:icon="@android:drawable/ic_menu_agenda"
-        android:title="Folders"/>
+        android:id="@+id/nav_home"
+        android:icon="@android:drawable/ic_menu_view"
+        android:title="HomePage" />
 
     <item
-        android:id="@+id/nav_favourites"
-        android:icon="@android:drawable/btn_star_big_off"
-        android:title="Favourites"/>
+        android:id="@+id/nav_gallery"
+        android:icon="@android:drawable/ic_menu_gallery"
+        android:title="Gallery" />
 
     <item
-        android:id="@+id/nav_drive"
-        android:icon="@android:drawable/ic_menu_upload"
-        android:title="Drive"/>
+        android:id="@+id/nav_video_player"
+        android:icon="@android:drawable/ic_media_play"
+        android:title="Video Player" />
+
+    <item
+        android:id="@+id/nav_download"
+        android:icon="@android:drawable/ic_menu_save"
+        android:title="Downloader" />
 
     <item
         android:id="@+id/nav_settings"
         android:icon="@android:drawable/ic_menu_preferences"
-        android:title="Settings"/>
+        android:title="Settings" />
 
 </menu>
+
+

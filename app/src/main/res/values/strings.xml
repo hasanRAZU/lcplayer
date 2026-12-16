@@ -1,3 +1,33 @@
 <resources>
     <string name="app_name">LCPlayer</string>
+
+    <string name="audio_link_empty">Please enter a link</string>
+    <string name="audio_invalid_link">Invalid download link: %1$s</string>
+    <string name="audio_preparing">Preparing download...</string>
+    <string name="audio_downloading_progress">Downloading: %1$d%%</string>
+    <string name="audio_download_success">Download completed successfully.</string>
+    <string name="audio_download_failed">Download failed: %1$s</string>
+    <string name="audio_saved_to_music">Audio saved to Music/LCPlayer</string>
+    <string name="audio_clipboard_empty">Clipboard is empty</string>
+    <string name="audio_clipboard_no_link">No text link found in clipboard</string>
+    <string name="video_download_coming">Video Download is coming next.</string>
+    <string name="settings_coming_soon">Settings is coming soon.</string>
+
+
+    <string name="audio_platform_not_supported">YouTube, Facebook and Instagram links are not supported by this direct downloader yet.</string>
+    <string name="audio_cancel_download">Cancel Download</string>
+    <string name="audio_download_button">Download Audio</string>
+    <string name="audio_connecting">Connecting to server...</string>
+    <string name="audio_download_cancelled">Download cancelled.</string>
+
+
+    <string name="video_link_empty">Enter a video link first.</string>
+    <string name="video_download_not_implemented">Video downloading is not implemented yet.</string>
+    <string name="video_download_coming_soon">Video download will be available soon.</string>
+    <string name="video_download_label">Video Download</string>
+    <string name="settings_label">Settings</string>
+    <string name="feature_will_be_available_soon">%1$s will be available soon.</string>
+
+
+
 </resources>
