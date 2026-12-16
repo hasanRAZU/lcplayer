@@ -588,16 +588,10 @@ public class DownloadActivity extends AppCompatActivity {
         activityDestroyed = true;
 
         audioOperationId++;
-        videoOperationId++;
 
         if (audioDownloadHandle != null) {
             audioDownloadHandle.cancel();
             audioDownloadHandle = null;
-        }
-
-        if (videoDownloadHandle != null) {
-            videoDownloadHandle.cancel();
-            videoDownloadHandle = null;
         }
 
         super.onDestroy();
@@ -627,6 +621,24 @@ public class DownloadActivity extends AppCompatActivity {
                             VideoDownloadService.EXTRA_MESSAGE
                     );
 
+                    // No active download.
+                    if (VideoDownloadService.STATUS_IDLE.equals(status)) {
+
+                        videoServiceDownloadRequested = false;
+
+                        btnStartVideoDownload.setText(
+                                R.string.video_download_label
+                        );
+
+                        videoDownloadProgress.setVisibility(View.GONE);
+
+                        txtVideoDownloadStatus.setText(
+                                "No active video download."
+                        );
+
+                        return;
+                    }
+
                     if (VideoDownloadService.STATUS_PROGRESS.equals(status)) {
 
                         videoServiceDownloadRequested = true;
@@ -640,6 +652,7 @@ public class DownloadActivity extends AppCompatActivity {
 
                         if (progress >= 0) {
                             videoDownloadProgress.setProgress(progress);
+
                             txtVideoDownloadStatus.setText(
                                     "Downloading video: " + progress + "%"
                             );
@@ -657,6 +670,7 @@ public class DownloadActivity extends AppCompatActivity {
                                 R.string.video_download_label
                         );
 
+                        videoDownloadProgress.setVisibility(View.VISIBLE);
                         videoDownloadProgress.setIndeterminate(false);
                         videoDownloadProgress.setProgress(100);
 
@@ -691,11 +705,5 @@ public class DownloadActivity extends AppCompatActivity {
                     }
                 }
             };
-
-
-
-
-
-
 
 }

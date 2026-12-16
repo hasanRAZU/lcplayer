@@ -13,6 +13,9 @@ import android.os.IBinder;
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 
+import android.app.PendingIntent;
+
+
 public class VideoDownloadService extends Service {
 
     public static final String CHANNEL_ID =
@@ -52,7 +55,7 @@ public class VideoDownloadService extends Service {
     public static final String STATUS_CANCELLED = "cancelled";
     public static final String ACTION_GET_STATUS =
             "com.lcplayer.music.action.GET_VIDEO_DOWNLOAD_STATUS";
-
+    public static final String STATUS_IDLE = "idle";
 
 
     private static final int STATE_IDLE = 0;
@@ -60,6 +63,7 @@ public class VideoDownloadService extends Service {
     private static final int STATE_COMPLETED = 2;
 
     private int downloadState = STATE_IDLE;
+    private int currentProgress = -1;
 
     private String currentDownloadId;
 
@@ -91,16 +95,21 @@ public class VideoDownloadService extends Service {
 
         if (ACTION_GET_STATUS.equals(action)) {
 
+            boolean isDownloading =
+                    downloadState == STATE_DOWNLOADING;
+
             sendStatus(
-                    downloadState == STATE_DOWNLOADING
-                            ? STATUS_PROGRESS
-                            : STATUS_CANCELLED,
-                    -1,
-                    downloadState == STATE_DOWNLOADING
+                    isDownloading ? STATUS_PROGRESS : STATUS_IDLE,
+                    isDownloading ? currentProgress : -1,
+                    isDownloading
                             ? "Downloading video..."
                             : "No active video download.",
                     null
             );
+
+            if (!isDownloading) {
+                stopSelf(startId);
+            }
 
             return START_NOT_STICKY;
         }
@@ -116,6 +125,14 @@ public class VideoDownloadService extends Service {
         }
 
         if (downloadState == STATE_DOWNLOADING) {
+
+            sendStatus(
+                    STATUS_PROGRESS,
+                    currentProgress,
+                    "A video download is already running.",
+                    null
+            );
+
             return START_NOT_STICKY;
         }
 
@@ -129,7 +146,9 @@ public class VideoDownloadService extends Service {
             return START_NOT_STICKY;
         }
 
+        currentProgress = -1;
         downloadState = STATE_DOWNLOADING;
+
 
         startForegroundNotification(
                 "Preparing video download...",
@@ -151,6 +170,9 @@ public class VideoDownloadService extends Service {
                             if (downloadState != STATE_DOWNLOADING) {
                                 return;
                             }
+
+                            currentProgress = percentage;
+
 
                             updateNotification(
                                     percentage < 0
@@ -175,6 +197,7 @@ public class VideoDownloadService extends Service {
                             }
 
                             downloadState = STATE_COMPLETED;
+                            currentProgress = 100;
                             downloadHandle = null;
 
                             sendStatus(
@@ -225,13 +248,21 @@ public class VideoDownloadService extends Service {
         } catch (Exception e) {
 
             downloadState = STATE_IDLE;
+            currentProgress = -1;
+            downloadHandle = null;
 
-            updateNotification(
-                    e.getMessage() != null
-                            ? e.getMessage()
-                            : "Video download failed.",
-                    -2
+            String error = e.getMessage() != null
+                    ? e.getMessage()
+                    : "Video download failed.";
+
+            sendStatus(
+                    STATUS_ERROR,
+                    -1,
+                    error,
+                    null
             );
+
+            updateNotification(error, -2);
 
             stopForeground(STOP_FOREGROUND_DETACH);
             stopSelf();
@@ -328,12 +359,36 @@ public class VideoDownloadService extends Service {
                         .setContentTitle("LCPlayer video download")
                         .setContentText(message)
                         .setOnlyAlertOnce(true)
-                        .setPriority(
-                                NotificationCompat.PRIORITY_LOW
-                        )
+                        .setPriority(NotificationCompat.PRIORITY_LOW)
                         .setOngoing(
                                 progress != 100 && progress != -2
                         );
+
+        // Show Cancel only while a download is active.
+        if (progress != 100 && progress != -2) {
+
+            Intent cancelIntent = new Intent(
+                    this,
+                    VideoDownloadService.class
+            );
+
+            cancelIntent.setAction(ACTION_CANCEL);
+
+            PendingIntent cancelPendingIntent =
+                    PendingIntent.getService(
+                            this,
+                            2002,
+                            cancelIntent,
+                            PendingIntent.FLAG_UPDATE_CURRENT
+                                    | PendingIntent.FLAG_IMMUTABLE
+                    );
+
+            builder.addAction(
+                    android.R.drawable.ic_menu_close_clear_cancel,
+                    "Cancel",
+                    cancelPendingIntent
+            );
+        }
 
         if (progress >= 0) {
 
