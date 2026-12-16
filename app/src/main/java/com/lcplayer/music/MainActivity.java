@@ -29,6 +29,7 @@ import com.lcplayer.music.player.PlaybackService;
 import com.lcplayer.music.ui.drive.DriveActivity;
 import com.lcplayer.music.ui.favourites.FavouritesActivity;
 import com.lcplayer.music.ui.folders.FoldersActivity;
+import com.lcplayer.music.ui.gallery.GalleryActivity;
 import com.lcplayer.music.ui.player.PlayerActivity;
 import com.lcplayer.music.ui.playlists.PlaylistActivity;
 import com.lcplayer.music.ui.download.DownloadActivity;
@@ -43,6 +44,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView txtMiniPlayerTitle;
     private TextView txtMiniPlayerArtist;
     private TextView btnMiniPlayerPlayPause;
+
 
     private final Player.Listener miniPlayerListener =
             new Player.Listener() {
@@ -135,6 +137,7 @@ public class MainActivity extends AppCompatActivity {
 
 
 
+
     private void setupBottomNavigation() {
 
         BottomNavigationView navigation =
@@ -151,8 +154,12 @@ public class MainActivity extends AppCompatActivity {
             }
 
             if (id == R.id.nav_gallery) {
-                showComingSoon("Gallery");
-                return false;
+
+                startActivity(
+                        new Intent(this, GalleryActivity.class)
+                );
+
+                return true;
             }
 
             if (id == R.id.nav_video_player) {
@@ -177,6 +184,7 @@ public class MainActivity extends AppCompatActivity {
             return false;
         });
     }
+
 
 
 

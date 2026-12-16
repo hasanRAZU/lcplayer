@@ -30,6 +30,7 @@ import com.lcplayer.music.data.download.VideoDownloadProvider;
 import com.lcplayer.music.data.download.VideoDownloadProviderFactory;
 import com.lcplayer.music.data.download.VideoDownloadRequest;
 import com.lcplayer.music.data.download.VideoDownloadService;
+import com.lcplayer.music.data.download.VideoPlatformResolver;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -336,6 +337,7 @@ public class DownloadActivity extends AppCompatActivity {
         );
     }
 
+
     private void startVideoDownload() {
 
         if (videoServiceDownloadRequested) {
@@ -358,18 +360,34 @@ public class DownloadActivity extends AppCompatActivity {
             VideoDownloadRequest request =
                     new VideoDownloadRequest(link);
 
-            Uri uri = Uri.parse(request.getUrl());
+            VideoPlatformResolver.Platform platform =
+                    VideoPlatformResolver.resolve(link);
 
-            if (!"https".equalsIgnoreCase(uri.getScheme())
-                    || uri.getHost() == null
-                    || uri.getHost().trim().isEmpty()) {
+            if (platform == VideoPlatformResolver.Platform.YOUTUBE) {
 
-                throw new IllegalArgumentException(
-                        "Enter a valid HTTPS URL."
+                videoDownloadProgress.setVisibility(View.GONE);
+
+                txtVideoDownloadStatus.setText(
+                        R.string.youtube_download_unavailable
                 );
+
+                return;
+            }
+
+            if (platform == VideoPlatformResolver.Platform.FACEBOOK) {
+
+                videoDownloadProgress.setVisibility(View.GONE);
+
+                txtVideoDownloadStatus.setText(
+                        R.string.facebook_download_unavailable
+                );
+
+                return;
             }
 
         } catch (Exception e) {
+
+            videoDownloadProgress.setVisibility(View.GONE);
 
             txtVideoDownloadStatus.setText(
                     e.getMessage() == null
@@ -414,7 +432,7 @@ public class DownloadActivity extends AppCompatActivity {
             videoDownloadProgress.setIndeterminate(true);
 
             txtVideoDownloadStatus.setText(
-                    "Download running in background. See notification."
+                    "Direct video link detected. Download started in background."
             );
 
         } catch (Exception e) {
@@ -428,6 +446,7 @@ public class DownloadActivity extends AppCompatActivity {
             );
         }
     }
+
     private void cancelVideoDownload() {
 
         Intent serviceIntent = new Intent(

@@ -136,18 +136,99 @@ public class VideoDownloadService extends Service {
             return START_NOT_STICKY;
         }
 
+
         String url = intent.getStringExtra(EXTRA_URL);
 
         currentDownloadId =
                 intent.getStringExtra(EXTRA_DOWNLOAD_ID);
 
         if (url == null || url.trim().isEmpty()) {
+            sendStatus(
+                    STATUS_ERROR,
+                    -1,
+                    "Video URL is required.",
+                    null
+            );
+
             stopSelf(startId);
             return START_NOT_STICKY;
         }
 
+// Validate the URL.
+        VideoDownloadRequest request;
+
+        try {
+            request = new VideoDownloadRequest(url);
+
+        } catch (Exception e) {
+
+            sendStatus(
+                    STATUS_ERROR,
+                    -1,
+                    e.getMessage() == null
+                            ? "Invalid video URL."
+                            : e.getMessage(),
+                    null
+            );
+
+            stopSelf(startId);
+            return START_NOT_STICKY;
+        }
+
+// Detect the video platform.
+        VideoPlatformResolver.Platform platform;
+
+        try {
+            platform = VideoPlatformResolver.resolve(url);
+
+        } catch (Exception e) {
+
+            sendStatus(
+                    STATUS_ERROR,
+                    -1,
+                    "Invalid video URL.",
+                    null
+            );
+
+            stopSelf(startId);
+            return START_NOT_STICKY;
+        }
+
+// Reject unsupported platform downloads.
+        if (platform == VideoPlatformResolver.Platform.YOUTUBE) {
+
+            sendStatus(
+                    STATUS_ERROR,
+                    -1,
+                    "YouTube video detected. This video cannot be "
+                            + "downloaded through an authorized method. "
+                            + "Please use an available official download option.",
+                    null
+            );
+
+            stopSelf(startId);
+            return START_NOT_STICKY;
+        }
+
+        if (platform == VideoPlatformResolver.Platform.FACEBOOK) {
+
+            sendStatus(
+                    STATUS_ERROR,
+                    -1,
+                    "Facebook video detected. This video cannot be "
+                            + "downloaded through an authorized method. "
+                            + "Please use an available official download option.",
+                    null
+            );
+
+            stopSelf(startId);
+            return START_NOT_STICKY;
+        }
+
+// Direct video URL: continue normal download.
         currentProgress = -1;
         downloadState = STATE_DOWNLOADING;
+
 
 
         startForegroundNotification(
@@ -161,7 +242,7 @@ public class VideoDownloadService extends Service {
                     VideoDownloadProviderFactory.create(this);
 
             downloadHandle = downloadProvider.download(
-                    new VideoDownloadRequest(url),
+                    request,
                     new VideoDownloadProvider.DownloadCallback() {
 
                         @Override

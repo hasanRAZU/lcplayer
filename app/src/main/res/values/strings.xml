@@ -29,5 +29,11 @@
     <string name="feature_will_be_available_soon">%1$s will be available soon.</string>
 
 
+    <string name="youtube_download_unavailable">YouTube video detected. This video cannot be downloaded through an authorized method. Please use an available official download option.</string>
+
+    <string name="facebook_download_unavailable">Facebook video detected. This video cannot be downloaded through an authorized method. Please use an available official download option.</string>
+
+
+
 
 </resources>
