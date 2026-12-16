@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
@@ -15,6 +16,7 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.Player;
+import androidx.media3.common.util.UnstableApi;
 import androidx.media3.session.MediaController;
 import androidx.media3.session.SessionToken;
 
@@ -22,23 +24,20 @@ import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.card.MaterialCardView;
 import com.google.common.util.concurrent.ListenableFuture;
 
+import com.lcplayer.music.ui.download.DownloadActivity;
 import com.lcplayer.music.player.PlaybackService;
 import com.lcplayer.music.ui.drive.DriveActivity;
 import com.lcplayer.music.ui.favourites.FavouritesActivity;
 import com.lcplayer.music.ui.folders.FoldersActivity;
 import com.lcplayer.music.ui.player.PlayerActivity;
-
-import java.util.concurrent.ExecutionException;
 import com.lcplayer.music.ui.playlists.PlaylistActivity;
-
-import androidx.annotation.NonNull;
-import androidx.media3.common.util.UnstableApi;
+import com.lcplayer.music.ui.download.DownloadActivity;
+import java.util.concurrent.ExecutionException;
 
 @UnstableApi
 public class MainActivity extends AppCompatActivity {
 
     private MediaController controller;
-
     private ListenableFuture<MediaController> controllerFuture;
 
     private TextView txtMiniPlayerTitle;
@@ -57,8 +56,6 @@ public class MainActivity extends AppCompatActivity {
                 }
             };
 
-
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -76,15 +73,12 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
-
         connectToPlaybackService();
     }
 
     @Override
     protected void onStop() {
-
         disconnectFromPlaybackService();
-
         super.onStop();
     }
 
@@ -119,61 +113,80 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void openPlaylists() {
-
-        startActivity(
-                new Intent(this, PlaylistActivity.class)
-        );
+        startActivity(new Intent(this, PlaylistActivity.class));
     }
 
     private void openDrive() {
         startActivity(new Intent(this, DriveActivity.class));
     }
+
     private void setupHomeCards() {
 
         MaterialCardView folders = findViewById(R.id.cardFolders);
         MaterialCardView favourites = findViewById(R.id.cardFavourites);
         MaterialCardView playlists = findViewById(R.id.cardPlaylists);
-        playlists.setOnClickListener(v -> openPlaylists());
         MaterialCardView drive = findViewById(R.id.cardDrive);
 
         folders.setOnClickListener(v -> openFolders());
-
         favourites.setOnClickListener(v -> openFavourites());
-
+        playlists.setOnClickListener(v -> openPlaylists());
         drive.setOnClickListener(v -> openDrive());
     }
+
+
 
     private void setupBottomNavigation() {
 
         BottomNavigationView navigation =
                 findViewById(R.id.bottomNavigation);
 
+        navigation.setSelectedItemId(R.id.nav_home);
+
         navigation.setOnItemSelectedListener(item -> {
 
             int id = item.getItemId();
 
-            if (id == R.id.nav_folders) {
-                openFolders();
+            if (id == R.id.nav_home) {
                 return true;
             }
 
-            if (id == R.id.nav_favourites) {
-                openFavourites();
-                return true;
+            if (id == R.id.nav_gallery) {
+                showComingSoon("Gallery");
+                return false;
             }
 
-            if (id == R.id.nav_drive) {
-                openDrive();
+            if (id == R.id.nav_video_player) {
+                showComingSoon("Video Player");
+                return false;
+            }
+
+            if (id == R.id.nav_download) {
+
+                startActivity(
+                        new Intent(this, DownloadActivity.class)
+                );
+
                 return true;
             }
 
             if (id == R.id.nav_settings) {
-                showSettingsComingSoon();
-                return true;
+                showComingSoon("Settings");
+                return false;
             }
 
             return false;
         });
+    }
+
+
+
+    private void showComingSoon(String feature) {
+
+        Toast.makeText(
+                this,
+                feature + " will be available soon.",
+                Toast.LENGTH_SHORT
+        ).show();
     }
 
     private void setupMiniPlayer() {
@@ -248,8 +261,6 @@ public class MainActivity extends AppCompatActivity {
 
         future.addListener(() -> {
 
-            // Ignore an old connection if the Activity
-            // has already disconnected.
             if (controllerFuture != future) {
                 return;
             }
@@ -343,14 +354,5 @@ public class MainActivity extends AppCompatActivity {
         );
 
         btnMiniPlayerPlayPause.setText("▶");
-    }
-
-    private void showSettingsComingSoon() {
-
-        Toast.makeText(
-                this,
-                "Settings will be available soon",
-                Toast.LENGTH_SHORT
-        ).show();
     }
 }
