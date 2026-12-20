@@ -1,4 +1,3 @@
-
 package com.lcplayer.music.ui.gallery;
 
 import android.Manifest;
@@ -6,11 +5,13 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
@@ -27,6 +28,9 @@ import com.lcplayer.music.data.gallery.GalleryAlbum;
 import com.lcplayer.music.data.gallery.GalleryAlbumRepository;
 import com.lcplayer.music.data.gallery.GalleryPhoto;
 import com.lcplayer.music.data.gallery.GalleryRepository;
+import com.lcplayer.music.data.gallery.GalleryVideo;
+import com.lcplayer.music.data.gallery.GalleryVideoFolder;
+import com.lcplayer.music.data.gallery.GalleryVideoRepository;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,16 +42,23 @@ public class GalleryActivity extends AppCompatActivity {
 
     private static final int SECTION_PHOTOS = 1;
     private static final int SECTION_ALBUMS = 2;
+    private static final int SECTION_VIDEOS = 3;
+
+    private static final String STATE_GALLERY_CONFIRMED =
+            "state_gallery_confirmed";
+    private static final String STATE_CURRENT_SECTION =
+            "state_current_section";
+    private static final String STATE_VIDEO_FOLDER_ID =
+            "state_video_folder_id";
+    private static final String STATE_VIDEO_FOLDER_NAME =
+            "state_video_folder_name";
 
     private BottomNavigationView galleryNavigation;
-
     private RecyclerView recyclerGallery;
-
     private TextView txtPhotoCount;
     private TextView txtGalleryEmpty;
 
     private View galleryConfirmationPanel;
-
     private Button btnEnterGallery;
     private Button btnCancelGallery;
 
@@ -56,6 +67,10 @@ public class GalleryActivity extends AppCompatActivity {
 
     private GalleryAlbumRepository albumRepository;
     private GalleryAlbumAdapter albumAdapter;
+
+    private GalleryVideoRepository videoRepository;
+    private GalleryVideoAdapter videoAdapter;
+    private GalleryVideoFolderAdapter videoFolderAdapter;
 
     private final ExecutorService galleryExecutor =
             Executors.newSingleThreadExecutor();
@@ -66,24 +81,22 @@ public class GalleryActivity extends AppCompatActivity {
     private int currentSection = SECTION_PHOTOS;
     private int loadOperationId = 0;
 
+    private String selectedVideoFolderId;
+    private String selectedVideoFolderName;
+
     private final ActivityResultLauncher<String[]> permissionLauncher =
             registerForActivityResult(
                     new ActivityResultContracts.RequestMultiplePermissions(),
                     result -> {
-
-                        if (hasPhotoPermission()
-                                && galleryEntryConfirmed) {
-
+                        if (galleryEntryConfirmed
+                                && hasPermissionForCurrentSection()) {
                             loadCurrentSection();
-
                         } else {
-
                             Toast.makeText(
                                     this,
-                                    "Photo permission denied. Gallery remains closed.",
+                                    "Media permission denied. Gallery remains closed.",
                                     Toast.LENGTH_LONG
                             ).show();
-
                             finish();
                         }
                     }
@@ -92,30 +105,42 @@ public class GalleryActivity extends AppCompatActivity {
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
         setContentView(R.layout.activity_gallery);
 
-        galleryNavigation = findViewById(R.id.galleryNavigation);
+        if (savedInstanceState != null) {
+            galleryEntryConfirmed = savedInstanceState.getBoolean(
+                    STATE_GALLERY_CONFIRMED, false
+            );
+            currentSection = savedInstanceState.getInt(
+                    STATE_CURRENT_SECTION, SECTION_PHOTOS
+            );
+            selectedVideoFolderId = savedInstanceState.getString(
+                    STATE_VIDEO_FOLDER_ID
+            );
+            selectedVideoFolderName = savedInstanceState.getString(
+                    STATE_VIDEO_FOLDER_NAME
+            );
+        }
 
+        galleryNavigation = findViewById(R.id.galleryNavigation);
         recyclerGallery = findViewById(R.id.recyclerGallery);
         txtPhotoCount = findViewById(R.id.txtPhotoCount);
         txtGalleryEmpty = findViewById(R.id.txtGalleryEmpty);
 
         galleryConfirmationPanel =
                 findViewById(R.id.galleryConfirmationPanel);
-
         btnEnterGallery = findViewById(R.id.btnEnterGallery);
         btnCancelGallery = findViewById(R.id.btnCancelGallery);
 
-        // Keep all personal content hidden until confirmation.
+        // Never expose personal media before explicit confirmation.
         txtPhotoCount.setVisibility(View.GONE);
         recyclerGallery.setVisibility(View.GONE);
         txtGalleryEmpty.setVisibility(View.GONE);
-
         galleryConfirmationPanel.setVisibility(View.VISIBLE);
 
         repository = new GalleryRepository(this);
         albumRepository = new GalleryAlbumRepository(this);
+        videoRepository = new GalleryVideoRepository(this);
 
         adapter = new GalleryPhotoAdapter(
                 this,
@@ -124,31 +149,64 @@ public class GalleryActivity extends AppCompatActivity {
 
         albumAdapter = new GalleryAlbumAdapter(
                 getContentResolver(),
-                album -> Toast.makeText(
-                        this,
-                        album.getName() + " selected",
-                        Toast.LENGTH_SHORT
-                ).show()
+                album -> {
+                    if (!galleryEntryConfirmed || !hasPhotoPermission()) {
+                        return;
+                    }
+
+                    Intent intent = new Intent(
+                            GalleryActivity.this,
+                            GalleryAlbumPhotosActivity.class
+                    );
+                    intent.putExtra(
+                            GalleryAlbumPhotosActivity.EXTRA_ALBUM_ID,
+                            album.getId()
+                    );
+                    intent.putExtra(
+                            GalleryAlbumPhotosActivity.EXTRA_ALBUM_NAME,
+                            album.getName()
+                    );
+                    startActivity(intent);
+                }
+        );
+
+        videoFolderAdapter = new GalleryVideoFolderAdapter(
+                getContentResolver(),
+                this::openVideoFolder
+        );
+
+        videoAdapter = new GalleryVideoAdapter(
+                getContentResolver(),
+                (video, position) -> openVideoFromCurrentFolder(position)
         );
 
         recyclerGallery.setLayoutManager(
                 new GridLayoutManager(this, 3)
         );
-
         recyclerGallery.setHasFixedSize(true);
         recyclerGallery.setAdapter(adapter);
 
         setupGalleryNavigation();
         setupConfirmationButtons();
+        setupGalleryBackHandling();
+
+        if (galleryEntryConfirmed) {
+            if (hasPermissionForCurrentSection()) {
+                loadCurrentSection();
+            } else {
+                galleryEntryConfirmed = false;
+                selectedVideoFolderId = null;
+                selectedVideoFolderName = null;
+                hideGalleryContent();
+            }
+        }
     }
 
     private void setupConfirmationButtons() {
-
         btnEnterGallery.setOnClickListener(v -> {
-
             galleryEntryConfirmed = true;
 
-            if (hasPhotoPermission()) {
+            if (hasPermissionForCurrentSection()) {
                 loadCurrentSection();
             } else {
                 requestGalleryPermission();
@@ -159,31 +217,25 @@ public class GalleryActivity extends AppCompatActivity {
     }
 
     private void setupGalleryNavigation() {
-
         galleryNavigation.setOnItemSelectedListener(item -> {
-
             int id = item.getItemId();
 
             if (id == R.id.gallery_home) {
-
                 Intent intent = new Intent(
                         GalleryActivity.this,
                         MainActivity.class
                 );
-
                 intent.addFlags(
                         Intent.FLAG_ACTIVITY_CLEAR_TOP
                                 | Intent.FLAG_ACTIVITY_SINGLE_TOP
                 );
-
                 startActivity(intent);
                 finish();
-
                 return true;
 
             } else if (id == R.id.gallery_photos) {
-
                 currentSection = SECTION_PHOTOS;
+                clearSelectedVideoFolder();
 
                 if (!galleryEntryConfirmed) {
                     return true;
@@ -195,12 +247,11 @@ public class GalleryActivity extends AppCompatActivity {
                     galleryEntryConfirmed = false;
                     hideGalleryContent();
                 }
-
                 return true;
 
             } else if (id == R.id.gallery_albums) {
-
                 currentSection = SECTION_ALBUMS;
+                clearSelectedVideoFolder();
 
                 if (!galleryEntryConfirmed) {
                     return true;
@@ -212,37 +263,256 @@ public class GalleryActivity extends AppCompatActivity {
                     galleryEntryConfirmed = false;
                     hideGalleryContent();
                 }
-
                 return true;
 
             } else if (id == R.id.gallery_videos) {
+                currentSection = SECTION_VIDEOS;
+                clearSelectedVideoFolder();
 
-                Toast.makeText(
-                        this,
-                        "Videos section is coming next.",
-                        Toast.LENGTH_SHORT
-                ).show();
+                if (!galleryEntryConfirmed) {
+                    return true;
+                }
 
-                return false;
+                if (hasVideoPermission()) {
+                    loadVideos();
+                } else {
+                    requestGalleryPermission();
+                }
+
+                return true;
             }
 
             return false;
         });
 
-        galleryNavigation.setSelectedItemId(R.id.gallery_photos);
+        int selectedItemId;
+        if (currentSection == SECTION_ALBUMS) {
+            selectedItemId = R.id.gallery_albums;
+        } else if (currentSection == SECTION_VIDEOS) {
+            selectedItemId = R.id.gallery_videos;
+        } else {
+            selectedItemId = R.id.gallery_photos;
+        }
+
+        galleryNavigation.getMenu()
+                .findItem(selectedItemId)
+                .setChecked(true);
+    }
+
+    private void setupGalleryBackHandling() {
+        getOnBackPressedDispatcher().addCallback(
+                this,
+                new OnBackPressedCallback(true) {
+                    @Override
+                    public void handleOnBackPressed() {
+                        if (currentSection == SECTION_VIDEOS
+                                && selectedVideoFolderId != null) {
+                            loadVideos();
+                        } else {
+                            setEnabled(false);
+                            getOnBackPressedDispatcher().onBackPressed();
+                        }
+                    }
+                }
+        );
+    }
+
+    private void clearSelectedVideoFolder() {
+        selectedVideoFolderId = null;
+        selectedVideoFolderName = null;
     }
 
     private void loadCurrentSection() {
-
         if (currentSection == SECTION_ALBUMS) {
             loadAlbums();
+        } else if (currentSection == SECTION_VIDEOS) {
+            if (selectedVideoFolderId != null) {
+                loadVideosInFolder(
+                        selectedVideoFolderId,
+                        selectedVideoFolderName
+                );
+            } else {
+                loadVideos();
+            }
         } else {
             loadPhotos();
         }
     }
 
-    private void hideGalleryContent() {
+    private void loadVideos() {
+        if (!galleryEntryConfirmed
+                || !hasVideoPermission()
+                || activityDestroyed) {
+            return;
+        }
 
+        clearSelectedVideoFolder();
+
+        final int operationId = ++loadOperationId;
+
+        galleryConfirmationPanel.setVisibility(View.GONE);
+        txtPhotoCount.setVisibility(View.VISIBLE);
+        recyclerGallery.setVisibility(View.VISIBLE);
+        txtGalleryEmpty.setVisibility(View.GONE);
+        txtPhotoCount.setOnClickListener(null);
+        txtPhotoCount.setText("Loading video folders...");
+
+        recyclerGallery.setLayoutManager(
+                new GridLayoutManager(this, 2)
+        );
+        recyclerGallery.setAdapter(videoFolderAdapter);
+
+        galleryExecutor.execute(() -> {
+            List<GalleryVideoFolder> folders =
+                    videoRepository.getVideoFolders();
+
+            runOnUiThread(() -> {
+                if (activityDestroyed
+                        || isFinishing()
+                        || operationId != loadOperationId) {
+                    return;
+                }
+
+                if (!hasVideoPermission()) {
+                    galleryEntryConfirmed = false;
+                    hideGalleryContent();
+                    return;
+                }
+
+                videoFolderAdapter.setFolders(folders);
+
+                int count = folders.size();
+                txtPhotoCount.setText(
+                        count + (count == 1
+                                ? " video folder"
+                                : " video folders")
+                );
+                txtGalleryEmpty.setText("No video folders found");
+                txtGalleryEmpty.setVisibility(
+                        count == 0 ? View.VISIBLE : View.GONE
+                );
+            });
+        });
+    }
+
+    private void openVideoFolder(GalleryVideoFolder folder) {
+        if (!galleryEntryConfirmed
+                || !hasVideoPermission()
+                || folder == null) {
+            return;
+        }
+
+        selectedVideoFolderId = folder.getId();
+        selectedVideoFolderName = folder.getName();
+
+        loadVideosInFolder(
+                selectedVideoFolderId,
+                selectedVideoFolderName
+        );
+    }
+
+    private void loadVideosInFolder(String folderId, String folderName) {
+        if (!galleryEntryConfirmed
+                || !hasVideoPermission()
+                || activityDestroyed
+                || folderId == null) {
+            return;
+        }
+
+        final int operationId = ++loadOperationId;
+
+        galleryConfirmationPanel.setVisibility(View.GONE);
+        txtPhotoCount.setVisibility(View.VISIBLE);
+        recyclerGallery.setVisibility(View.VISIBLE);
+        txtGalleryEmpty.setVisibility(View.GONE);
+        txtPhotoCount.setText("Loading videos...");
+
+        // Tapping the folder heading returns to the folder list.
+        txtPhotoCount.setOnClickListener(v -> loadVideos());
+
+        recyclerGallery.setLayoutManager(
+                new GridLayoutManager(this, 2)
+        );
+        recyclerGallery.setAdapter(videoAdapter);
+
+        galleryExecutor.execute(() -> {
+            List<GalleryVideo> videos =
+                    videoRepository.getVideosByFolderId(folderId);
+
+            runOnUiThread(() -> {
+                if (activityDestroyed
+                        || isFinishing()
+                        || operationId != loadOperationId) {
+                    return;
+                }
+
+                if (!hasVideoPermission()) {
+                    galleryEntryConfirmed = false;
+                    hideGalleryContent();
+                    return;
+                }
+
+                videoAdapter.setVideos(videos);
+
+                int count = videos.size();
+                String safeFolderName = folderName == null
+                        ? "Videos"
+                        : folderName;
+
+                txtPhotoCount.setText(
+                        "‹ " + safeFolderName + "  •  "
+                                + count
+                                + (count == 1 ? " video" : " videos")
+                );
+
+                txtGalleryEmpty.setText(
+                        "No videos found in this folder"
+                );
+                txtGalleryEmpty.setVisibility(
+                        count == 0 ? View.VISIBLE : View.GONE
+                );
+            });
+        });
+    }
+
+    private void openVideoFromCurrentFolder(int position) {
+        if (!galleryEntryConfirmed || !hasVideoPermission()) {
+            return;
+        }
+
+        List<GalleryVideo> videos = videoAdapter.getVideos();
+        if (position < 0 || position >= videos.size()) {
+            return;
+        }
+
+        ArrayList<String> videoUris = new ArrayList<>();
+        ArrayList<String> videoNames = new ArrayList<>();
+
+        for (GalleryVideo item : videos) {
+            videoUris.add(item.getUri().toString());
+            videoNames.add(item.getDisplayName());
+        }
+
+        Intent intent = new Intent(
+                GalleryActivity.this,
+                GalleryVideoPlayerActivity.class
+        );
+        intent.putStringArrayListExtra(
+                GalleryVideoPlayerActivity.EXTRA_VIDEO_URIS,
+                videoUris
+        );
+        intent.putStringArrayListExtra(
+                GalleryVideoPlayerActivity.EXTRA_VIDEO_NAMES,
+                videoNames
+        );
+        intent.putExtra(
+                GalleryVideoPlayerActivity.EXTRA_SELECTED_POSITION,
+                position
+        );
+        startActivity(intent);
+    }
+
+    private void hideGalleryContent() {
         loadOperationId++;
 
         txtPhotoCount.setVisibility(View.GONE);
@@ -256,7 +526,11 @@ public class GalleryActivity extends AppCompatActivity {
 
         List<String> permissions = new ArrayList<>();
 
-        permissions.add(Manifest.permission.READ_MEDIA_IMAGES);
+        if (currentSection == SECTION_VIDEOS) {
+            permissions.add(Manifest.permission.READ_MEDIA_VIDEO);
+        } else {
+            permissions.add(Manifest.permission.READ_MEDIA_IMAGES);
+        }
 
         if (Build.VERSION.SDK_INT >= 34) {
             permissions.add(
@@ -270,7 +544,6 @@ public class GalleryActivity extends AppCompatActivity {
     }
 
     private boolean hasPhotoPermission() {
-
         boolean fullAccess = ContextCompat.checkSelfPermission(
                 this,
                 Manifest.permission.READ_MEDIA_IMAGES
@@ -285,8 +558,21 @@ public class GalleryActivity extends AppCompatActivity {
         return fullAccess || selectedAccess;
     }
 
-    private void loadPhotos() {
+    private boolean hasVideoPermission() {
+        return ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.READ_MEDIA_VIDEO
+        ) == PackageManager.PERMISSION_GRANTED;
+    }
 
+    private boolean hasPermissionForCurrentSection() {
+        if (currentSection == SECTION_VIDEOS) {
+            return hasVideoPermission();
+        }
+        return hasPhotoPermission();
+    }
+
+    private void loadPhotos() {
         if (!galleryEntryConfirmed
                 || !hasPhotoPermission()
                 || activityDestroyed) {
@@ -296,25 +582,21 @@ public class GalleryActivity extends AppCompatActivity {
         final int operationId = ++loadOperationId;
 
         galleryConfirmationPanel.setVisibility(View.GONE);
-
         txtGalleryEmpty.setVisibility(View.GONE);
         txtPhotoCount.setVisibility(View.VISIBLE);
         recyclerGallery.setVisibility(View.VISIBLE);
-
+        txtPhotoCount.setOnClickListener(null);
         txtPhotoCount.setText("Loading photos...");
 
         recyclerGallery.setLayoutManager(
                 new GridLayoutManager(this, 3)
         );
-
         recyclerGallery.setAdapter(adapter);
 
         galleryExecutor.execute(() -> {
-
             List<GalleryPhoto> photos = repository.getPhotos();
 
             runOnUiThread(() -> {
-
                 if (activityDestroyed
                         || isFinishing()
                         || operationId != loadOperationId) {
@@ -330,13 +612,10 @@ public class GalleryActivity extends AppCompatActivity {
                 adapter.setPhotos(photos);
 
                 int count = photos.size();
-
                 txtPhotoCount.setText(
                         count + (count == 1 ? " photo" : " photos")
                 );
-
                 txtGalleryEmpty.setText("No photos found");
-
                 txtGalleryEmpty.setVisibility(
                         count == 0 ? View.VISIBLE : View.GONE
                 );
@@ -345,7 +624,6 @@ public class GalleryActivity extends AppCompatActivity {
     }
 
     private void loadAlbums() {
-
         if (!galleryEntryConfirmed
                 || !hasPhotoPermission()
                 || activityDestroyed) {
@@ -355,25 +633,21 @@ public class GalleryActivity extends AppCompatActivity {
         final int operationId = ++loadOperationId;
 
         galleryConfirmationPanel.setVisibility(View.GONE);
-
         txtPhotoCount.setVisibility(View.VISIBLE);
         recyclerGallery.setVisibility(View.VISIBLE);
         txtGalleryEmpty.setVisibility(View.GONE);
-
+        txtPhotoCount.setOnClickListener(null);
         txtPhotoCount.setText("Loading albums...");
 
         recyclerGallery.setLayoutManager(
                 new GridLayoutManager(this, 2)
         );
-
         recyclerGallery.setAdapter(albumAdapter);
 
         galleryExecutor.execute(() -> {
-
             List<GalleryAlbum> albums = albumRepository.getAlbums();
 
             runOnUiThread(() -> {
-
                 if (activityDestroyed
                         || isFinishing()
                         || operationId != loadOperationId) {
@@ -389,13 +663,10 @@ public class GalleryActivity extends AppCompatActivity {
                 albumAdapter.setAlbums(albums);
 
                 int count = albums.size();
-
                 txtPhotoCount.setText(
                         count + (count == 1 ? " album" : " albums")
                 );
-
                 txtGalleryEmpty.setText("No albums found");
-
                 txtGalleryEmpty.setVisibility(
                         count == 0 ? View.VISIBLE : View.GONE
                 );
@@ -404,13 +675,11 @@ public class GalleryActivity extends AppCompatActivity {
     }
 
     private void openPhotoViewer(int selectedPosition) {
-
         if (!galleryEntryConfirmed || !hasPhotoPermission()) {
             return;
         }
 
         List<GalleryPhoto> photos = adapter.getPhotos();
-
         if (selectedPosition < 0 || selectedPosition >= photos.size()) {
             return;
         }
@@ -423,46 +692,101 @@ public class GalleryActivity extends AppCompatActivity {
             photoNames.add(photo.getDisplayName());
         }
 
-        Intent intent = new Intent(
-                this,
-                PhotoViewerActivity.class
-        );
-
+        Intent intent = new Intent(this, PhotoViewerActivity.class);
         intent.putStringArrayListExtra(
                 PhotoViewerActivity.EXTRA_PHOTO_URIS,
                 photoUris
         );
-
         intent.putStringArrayListExtra(
                 PhotoViewerActivity.EXTRA_PHOTO_NAMES,
                 photoNames
         );
-
         intent.putExtra(
                 PhotoViewerActivity.EXTRA_SELECTED_POSITION,
                 selectedPosition
         );
-
         startActivity(intent);
     }
 
     @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        outState.putBoolean(
+                STATE_GALLERY_CONFIRMED,
+                galleryEntryConfirmed
+        );
+        outState.putInt(
+                STATE_CURRENT_SECTION,
+                currentSection
+        );
+        outState.putString(
+                STATE_VIDEO_FOLDER_ID,
+                selectedVideoFolderId
+        );
+        outState.putString(
+                STATE_VIDEO_FOLDER_NAME,
+                selectedVideoFolderName
+        );
+
+        super.onSaveInstanceState(outState);
+    }
+
+    @Override
     protected void onResume() {
+        Log.d(
+                "LC_GALLERY_DEBUG",
+                "VIDEO_PERMISSION = "
+                        + ContextCompat.checkSelfPermission(
+                        this,
+                        Manifest.permission.READ_MEDIA_VIDEO
+                )
+        );
+
+        Log.d(
+                "LC_GALLERY_DEBUG",
+                "SELECTED_MEDIA_PERMISSION = "
+                        + ContextCompat.checkSelfPermission(
+                        this,
+                        Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+                )
+        );
         super.onResume();
 
-        if (galleryEntryConfirmed && !hasPhotoPermission()) {
+        Log.d(
+                "LC_GALLERY_DEBUG",
+                "VIDEO_PERMISSION = "
+                        + ContextCompat.checkSelfPermission(
+                        this,
+                        Manifest.permission.READ_MEDIA_VIDEO
+                )
+        );
+
+        Log.d(
+                "LC_GALLERY_DEBUG",
+                "SELECTED_MEDIA_PERMISSION = "
+                        + ContextCompat.checkSelfPermission(
+                        this,
+                        Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+                )
+        );
+
+        if (galleryEntryConfirmed
+                && !hasPermissionForCurrentSection()) {
             galleryEntryConfirmed = false;
+            clearSelectedVideoFolder();
             hideGalleryContent();
         }
     }
 
     @Override
     protected void onDestroy() {
-
         activityDestroyed = true;
         loadOperationId++;
 
         galleryExecutor.shutdownNow();
+
+        if (videoFolderAdapter != null) {
+            videoFolderAdapter.shutdown();
+        }
 
         super.onDestroy();
     }
