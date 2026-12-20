@@ -220,20 +220,7 @@ public class GalleryActivity extends AppCompatActivity {
         galleryNavigation.setOnItemSelectedListener(item -> {
             int id = item.getItemId();
 
-            if (id == R.id.gallery_home) {
-                Intent intent = new Intent(
-                        GalleryActivity.this,
-                        MainActivity.class
-                );
-                intent.addFlags(
-                        Intent.FLAG_ACTIVITY_CLEAR_TOP
-                                | Intent.FLAG_ACTIVITY_SINGLE_TOP
-                );
-                startActivity(intent);
-                finish();
-                return true;
-
-            } else if (id == R.id.gallery_photos) {
+            if (id == R.id.gallery_photos) {
                 currentSection = SECTION_PHOTOS;
                 clearSelectedVideoFolder();
 

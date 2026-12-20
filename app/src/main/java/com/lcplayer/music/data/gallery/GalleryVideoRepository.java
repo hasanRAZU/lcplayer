@@ -6,16 +6,18 @@ import android.content.Context;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.MediaStore;
+import android.util.Log;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-import android.util.Log;
-
 public final class GalleryVideoRepository {
+
+    private static final String TAG = "LC_GALLERY_DEBUG";
 
     private final ContentResolver contentResolver;
     private final Context appContext;
@@ -30,31 +32,12 @@ public final class GalleryVideoRepository {
     }
 
     public List<GalleryVideo> getVideos() {
-
         List<GalleryVideo> result = new ArrayList<>();
 
-        Set<String> volumes = getVolumes();
-
-        Log.d("LC_GALLERY_DEBUG",
-                "External volumes: " + volumes);
-
-        for (String volume : volumes) {
-
-            Uri collection =
-                    MediaStore.Video.Media.getContentUri(volume);
-
-            List<GalleryVideo> volumeVideos =
-                    queryVideos(collection, null, null);
-
-            Log.d("LC_GALLERY_DEBUG",
-                    "Volume: " + volume
-                            + ", videos found: " + volumeVideos.size());
-
-            result.addAll(volumeVideos);
+        for (String volume : getVolumes()) {
+            Uri collection = MediaStore.Video.Media.getContentUri(volume);
+            result.addAll(queryVideos(collection, null, null));
         }
-
-        Log.d("LC_GALLERY_DEBUG",
-                "TOTAL VIDEOS FOUND: " + result.size());
 
         return result;
     }
@@ -91,7 +74,7 @@ public final class GalleryVideoRepository {
             );
         }
 
-        // Backward compatibility with previously generated folder IDs.
+        // Backward compatibility.
         List<GalleryVideo> result = new ArrayList<>();
 
         for (String volume : getVolumes()) {
@@ -105,10 +88,19 @@ public final class GalleryVideoRepository {
         return result;
     }
 
+    // Gallery: personal and social-media video folders.
     public List<GalleryVideoFolder> getVideoFolders() {
+        return scanVideoFolders(true);
+    }
 
-        Map<String, GalleryVideoFolder> folders =
-                new LinkedHashMap<>();
+    // Main Video Player: all remaining video folders.
+    public List<GalleryVideoFolder> getGeneralVideoFolders() {
+        return scanVideoFolders(false);
+    }
+
+    private List<GalleryVideoFolder> scanVideoFolders(boolean personalOnly) {
+
+        Map<String, GalleryVideoFolder> folders = new LinkedHashMap<>();
 
         String[] projection = {
                 MediaStore.Video.Media._ID,
@@ -117,13 +109,11 @@ public final class GalleryVideoRepository {
                 MediaStore.MediaColumns.RELATIVE_PATH
         };
 
-        String sortOrder =
-                MediaStore.Video.Media.DATE_ADDED + " DESC";
+        String sortOrder = MediaStore.Video.Media.DATE_ADDED + " DESC";
 
         for (String volume : getVolumes()) {
 
-            Uri collection =
-                    MediaStore.Video.Media.getContentUri(volume);
+            Uri collection = MediaStore.Video.Media.getContentUri(volume);
 
             try (Cursor cursor = contentResolver.query(
                     collection,
@@ -136,12 +126,6 @@ public final class GalleryVideoRepository {
                 if (cursor == null) {
                     continue;
                 }
-
-                Log.d(
-                        "LC_GALLERY_DEBUG",
-                        "MediaStore video rows on " + volume
-                                + ": " + cursor.getCount()
-                );
 
                 int idColumn = cursor.getColumnIndexOrThrow(
                         MediaStore.Video.Media._ID
@@ -159,21 +143,17 @@ public final class GalleryVideoRepository {
                         MediaStore.MediaColumns.RELATIVE_PATH
                 );
 
-                Log.d("LC_GALLERY_DEBUG",
-                        "Scanning video folders on volume: " + volume);
-
                 while (cursor.moveToNext()) {
 
                     long videoId = cursor.getLong(idColumn);
 
-                    String bucketId =
-                            cursor.getString(bucketIdColumn);
+                    String bucketId = cursor.getString(bucketIdColumn);
+                    String bucketName = cursor.getString(bucketNameColumn);
+                    String relativePath = cursor.getString(pathColumn);
 
-                    String bucketName =
-                            cursor.getString(bucketNameColumn);
-
-                    String relativePath =
-                            cursor.getString(pathColumn);
+                    if (isPersonalVideoFolder(relativePath) != personalOnly) {
+                        continue;
+                    }
 
                     String folderId;
                     String folderName;
@@ -198,6 +178,7 @@ public final class GalleryVideoRepository {
                         folderName = getFolderName(relativePath);
 
                     } else {
+
                         folderId = "path:"
                                 + Uri.encode(volume)
                                 + ":"
@@ -206,13 +187,11 @@ public final class GalleryVideoRepository {
                         folderName = "Unknown folder";
                     }
 
-                    if (folderName == null
-                            || folderName.trim().isEmpty()) {
+                    if (folderName == null || folderName.trim().isEmpty()) {
                         folderName = getFolderName(relativePath);
                     }
 
-                    if (folderName == null
-                            || folderName.trim().isEmpty()) {
+                    if (folderName == null || folderName.trim().isEmpty()) {
                         folderName = "Unknown folder";
                     }
 
@@ -221,8 +200,7 @@ public final class GalleryVideoRepository {
                             String.valueOf(videoId)
                     );
 
-                    GalleryVideoFolder existing =
-                            folders.get(folderId);
+                    GalleryVideoFolder existing = folders.get(folderId);
 
                     if (existing == null) {
 
@@ -251,19 +229,43 @@ public final class GalleryVideoRepository {
                 }
 
             } catch (SecurityException e) {
-                Log.e(
-                        "LC_GALLERY_DEBUG",
-                        "Video folder query permission error: " + volume,
-                        e
-                );
+                Log.e(TAG, "Video folder permission error: " + volume, e);
             }
         }
 
-        Log.d("LC_GALLERY_DEBUG",
-                "TOTAL VIDEO FOLDERS FOUND: " + folders.size());
-
+        Log.d(TAG,
+                (personalOnly ? "PERSONAL" : "GENERAL")
+                        + " VIDEO FOLDERS: " + folders.size());
 
         return new ArrayList<>(folders.values());
+    }
+
+    private boolean isPersonalVideoFolder(String relativePath) {
+
+        if (relativePath == null) {
+            return false;
+        }
+
+        String path = relativePath
+                .replace('\\', '/')
+                .toLowerCase(Locale.ROOT);
+
+        // Camera videos.
+        if (path.startsWith("dcim/camera/")) {
+            return true;
+        }
+
+        // WhatsApp videos.
+        if (path.contains("whatsapp")) {
+            return true;
+        }
+
+        // Facebook Messenger videos.
+        if (path.contains("messenger")) {
+            return true;
+        }
+
+        return false;
     }
 
     private List<GalleryVideo> queryVideos(
@@ -281,8 +283,7 @@ public final class GalleryVideoRepository {
                 MediaStore.Video.Media.DATE_ADDED
         };
 
-        String sortOrder =
-                MediaStore.Video.Media.DATE_ADDED + " DESC";
+        String sortOrder = MediaStore.Video.Media.DATE_ADDED + " DESC";
 
         try (Cursor cursor = contentResolver.query(
                 collection,
@@ -315,15 +316,9 @@ public final class GalleryVideoRepository {
             while (cursor.moveToNext()) {
 
                 long id = cursor.getLong(idColumn);
-
-                String displayName =
-                        cursor.getString(nameColumn);
-
-                long duration =
-                        cursor.getLong(durationColumn);
-
-                long dateAdded =
-                        cursor.getLong(dateAddedColumn);
+                String displayName = cursor.getString(nameColumn);
+                long duration = cursor.getLong(durationColumn);
+                long dateAdded = cursor.getLong(dateAddedColumn);
 
                 Uri videoUri = Uri.withAppendedPath(
                         collection,
@@ -340,7 +335,7 @@ public final class GalleryVideoRepository {
             }
 
         } catch (SecurityException ignored) {
-            // Permission may have been revoked during the query.
+            // Permission may have been revoked.
         }
 
         return videos;

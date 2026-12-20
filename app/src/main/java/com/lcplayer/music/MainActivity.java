@@ -34,6 +34,7 @@ import com.lcplayer.music.ui.player.PlayerActivity;
 import com.lcplayer.music.ui.playlists.PlaylistActivity;
 import com.lcplayer.music.ui.download.DownloadActivity;
 import java.util.concurrent.ExecutionException;
+import com.lcplayer.music.ui.gallery.VideoPlayerActivity;
 
 @UnstableApi
 public class MainActivity extends AppCompatActivity {
@@ -163,8 +164,8 @@ public class MainActivity extends AppCompatActivity {
             }
 
             if (id == R.id.nav_video_player) {
-                showComingSoon("Video Player");
-                return false;
+                startActivity(new Intent(this, VideoPlayerActivity.class));
+                return true;
             }
 
             if (id == R.id.nav_download) {
@@ -362,5 +363,17 @@ public class MainActivity extends AppCompatActivity {
         );
 
         btnMiniPlayerPlayPause.setText("▶");
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+
+        BottomNavigationView navigation =
+                findViewById(R.id.bottomNavigation);
+
+        if (navigation != null) {
+            navigation.setSelectedItemId(R.id.nav_home);
+        }
     }
 }
