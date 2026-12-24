@@ -94,6 +94,11 @@
             android:name=".ui.gallery.GalleryActivity"
             android:exported="false" />
         <activity
+            android:name=".ui.gallery.GalleryTrashActivity"
+            android:exported="false" />
+
+
+        <activity
             android:name=".ui.gallery.PhotoViewerActivity"
             android:exported="false"
             android:screenOrientation="unspecified" />
@@ -113,6 +118,8 @@
         <activity
             android:name=".ui.gallery.VideoPlayerActivity"
             android:exported="false" />
+
+
 
 
 

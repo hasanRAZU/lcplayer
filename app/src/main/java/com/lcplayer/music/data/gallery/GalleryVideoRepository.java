@@ -5,6 +5,8 @@ import android.content.ContentResolver;
 import android.content.Context;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Bundle;
+import android.os.Build;
 import android.provider.MediaStore;
 import android.util.Log;
 
@@ -37,6 +39,23 @@ public final class GalleryVideoRepository {
         for (String volume : getVolumes()) {
             Uri collection = MediaStore.Video.Media.getContentUri(volume);
             result.addAll(queryVideos(collection, null, null));
+        }
+
+        return result;
+    }
+
+    public List<GalleryVideo> getTrashVideos() {
+        List<GalleryVideo> result = new ArrayList<>();
+
+        for (String volume : getVolumes()) {
+            Uri collection = MediaStore.Video.Media.getContentUri(volume);
+
+            result.addAll(queryVideos(
+                    collection,
+                    MediaStore.MediaColumns.IS_TRASHED + " = ?",
+                    new String[]{"1"},
+                    true
+            ));
         }
 
         return result;
@@ -250,17 +269,14 @@ public final class GalleryVideoRepository {
                 .replace('\\', '/')
                 .toLowerCase(Locale.ROOT);
 
-        // Camera videos.
         if (path.startsWith("dcim/camera/")) {
             return true;
         }
 
-        // WhatsApp videos.
         if (path.contains("whatsapp")) {
             return true;
         }
 
-        // Facebook Messenger videos.
         if (path.contains("messenger")) {
             return true;
         }
@@ -273,6 +289,15 @@ public final class GalleryVideoRepository {
             String selection,
             String[] selectionArgs
     ) {
+        return queryVideos(collection, selection, selectionArgs, false);
+    }
+
+    private List<GalleryVideo> queryVideos(
+            Uri collection,
+            String selection,
+            String[] selectionArgs,
+            boolean includeTrashed
+    ) {
 
         List<GalleryVideo> videos = new ArrayList<>();
 
@@ -280,17 +305,52 @@ public final class GalleryVideoRepository {
                 MediaStore.Video.Media._ID,
                 MediaStore.Video.Media.DISPLAY_NAME,
                 MediaStore.Video.Media.DURATION,
-                MediaStore.Video.Media.DATE_ADDED
+                MediaStore.Video.Media.DATE_ADDED,
+                MediaStore.Video.Media.BUCKET_DISPLAY_NAME
         };
 
-        String sortOrder = MediaStore.Video.Media.DATE_ADDED + " DESC";
+        Bundle queryArgs = new Bundle();
+
+        if (selection != null) {
+            queryArgs.putString(
+                    ContentResolver.QUERY_ARG_SQL_SELECTION,
+                    selection
+            );
+        }
+
+        if (selectionArgs != null) {
+            queryArgs.putStringArray(
+                    ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS,
+                    selectionArgs
+            );
+        }
+
+        queryArgs.putStringArray(
+                ContentResolver.QUERY_ARG_SORT_COLUMNS,
+                new String[]{
+                        MediaStore.Video.Media.DATE_ADDED
+                }
+        );
+
+        queryArgs.putInt(
+                ContentResolver.QUERY_ARG_SORT_DIRECTION,
+                ContentResolver.QUERY_SORT_DIRECTION_DESCENDING
+        );
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            queryArgs.putInt(
+                    MediaStore.QUERY_ARG_MATCH_TRASHED,
+                    includeTrashed
+                            ? MediaStore.MATCH_INCLUDE
+                            : MediaStore.MATCH_EXCLUDE
+            );
+        }
 
         try (Cursor cursor = contentResolver.query(
                 collection,
                 projection,
-                selection,
-                selectionArgs,
-                sortOrder
+                queryArgs,
+                null
         )) {
 
             if (cursor == null) {
@@ -313,12 +373,22 @@ public final class GalleryVideoRepository {
                     MediaStore.Video.Media.DATE_ADDED
             );
 
+            int folderColumn = cursor.getColumnIndexOrThrow(
+                    MediaStore.Video.Media.BUCKET_DISPLAY_NAME
+            );
+
             while (cursor.moveToNext()) {
 
                 long id = cursor.getLong(idColumn);
                 String displayName = cursor.getString(nameColumn);
                 long duration = cursor.getLong(durationColumn);
                 long dateAdded = cursor.getLong(dateAddedColumn);
+
+                String folderName = cursor.getString(folderColumn);
+
+                if (folderName == null || folderName.trim().isEmpty()) {
+                    folderName = "Videos";
+                }
 
                 Uri videoUri = Uri.withAppendedPath(
                         collection,
@@ -330,12 +400,13 @@ public final class GalleryVideoRepository {
                         videoUri,
                         displayName,
                         duration,
-                        dateAdded
+                        dateAdded,
+                        folderName
                 ));
             }
 
-        } catch (SecurityException ignored) {
-            // Permission may have been revoked.
+        } catch (SecurityException e) {
+            Log.e(TAG, "Video query permission error.", e);
         }
 
         return videos;

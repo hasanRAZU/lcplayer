@@ -1,3 +1,4 @@
+
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
 
     <item
@@ -14,5 +15,10 @@
         android:id="@+id/gallery_videos"
         android:icon="@android:drawable/ic_media_play"
         android:title="Videos" />
+
+    <item
+        android:id="@+id/gallery_trash"
+        android:icon="@android:drawable/ic_menu_delete"
+        android:title="Trash" />
 
 </menu>

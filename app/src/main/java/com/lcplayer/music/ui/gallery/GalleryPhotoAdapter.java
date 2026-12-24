@@ -5,6 +5,7 @@ import android.content.ContentResolver;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
@@ -22,7 +23,9 @@ import com.lcplayer.music.data.gallery.GalleryPhoto;
 
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -33,7 +36,12 @@ public class GalleryPhotoAdapter
         void onPhotoClick(GalleryPhoto photo, int position);
     }
 
+    public interface OnSelectionChangedListener {
+        void onSelectionChanged(int selectedCount);
+    }
+
     private final ContentResolver contentResolver;
+
     private final Handler mainHandler =
             new Handler(Looper.getMainLooper());
 
@@ -41,7 +49,16 @@ public class GalleryPhotoAdapter
             Executors.newFixedThreadPool(3);
 
     private final List<GalleryPhoto> photos = new ArrayList<>();
+
+    private final Set<String> selectedUris = new HashSet<>();
+
     private final OnPhotoClickListener clickListener;
+
+    private OnSelectionChangedListener selectionChangedListener;
+
+    private boolean selectionMode = false;
+    private static final String PAYLOAD_SELECTION = "selection";
+
 
     public GalleryPhotoAdapter(
             Context context,
@@ -53,7 +70,13 @@ public class GalleryPhotoAdapter
         this.clickListener = clickListener;
     }
 
+    public void setOnSelectionChangedListener(
+            OnSelectionChangedListener listener
+    ) {
+        selectionChangedListener = listener;
+    }
 
+    @NonNull
     @Override
     public PhotoViewHolder onCreateViewHolder(
             @NonNull ViewGroup parent,
@@ -65,7 +88,6 @@ public class GalleryPhotoAdapter
         return new PhotoViewHolder(view);
     }
 
-
     @Override
     public void onBindViewHolder(
             @NonNull PhotoViewHolder holder,
@@ -74,6 +96,8 @@ public class GalleryPhotoAdapter
         GalleryPhoto photo = photos.get(position);
 
         Uri uri = photo.getUri();
+
+        String photoKey = uri.toString();
 
         holder.imageView.setImageResource(
                 android.R.drawable.ic_menu_gallery
@@ -85,22 +109,193 @@ public class GalleryPhotoAdapter
                 photo.getDisplayName()
         );
 
+        updateSelectionAppearance(holder, photoKey);
+
         holder.itemView.setOnClickListener(view -> {
 
             int currentPosition =
                     holder.getBindingAdapterPosition();
 
-            if (currentPosition != RecyclerView.NO_POSITION
-                    && clickListener != null) {
+            if (currentPosition == RecyclerView.NO_POSITION) {
+                return;
+            }
 
+            GalleryPhoto currentPhoto = photos.get(currentPosition);
+
+            if (selectionMode) {
+                toggleSelection(currentPhoto);
+            } else if (clickListener != null) {
                 clickListener.onPhotoClick(
-                        photos.get(currentPosition),
+                        currentPhoto,
                         currentPosition
                 );
             }
         });
 
+        holder.itemView.setOnLongClickListener(view -> {
+
+            int currentPosition =
+                    holder.getBindingAdapterPosition();
+
+            if (currentPosition == RecyclerView.NO_POSITION) {
+                return false;
+            }
+
+            GalleryPhoto currentPhoto = photos.get(currentPosition);
+
+            if (!selectionMode) {
+                selectionMode = true;
+            }
+
+            toggleSelection(currentPhoto);
+
+            return true;
+        });
+
         loadThumbnail(holder.imageView, uri);
+    }
+
+    @Override
+    public void onBindViewHolder(
+            @NonNull PhotoViewHolder holder,
+            int position,
+            @NonNull List<Object> payloads
+    ) {
+        if (!payloads.isEmpty()
+                && PAYLOAD_SELECTION.equals(payloads.get(0))) {
+
+            GalleryPhoto photo = photos.get(position);
+
+            updateSelectionAppearance(
+                    holder,
+                    photo.getUri().toString()
+            );
+
+            return;
+        }
+
+        onBindViewHolder(holder, position);
+    }
+
+    private void updateSelectionAppearance(
+            PhotoViewHolder holder,
+            String photoKey
+    ) {
+        if (selectedUris.contains(photoKey)) {
+
+            holder.imageView.setColorFilter(
+                    Color.argb(100, 30, 120, 255)
+            );
+
+            holder.itemView.setBackgroundColor(
+                    Color.rgb(30, 120, 255)
+            );
+
+        } else {
+
+            holder.imageView.clearColorFilter();
+
+            holder.itemView.setBackgroundColor(
+                    Color.TRANSPARENT
+            );
+        }
+    }
+
+    private void toggleSelection(GalleryPhoto photo) {
+
+        String key = photo.getUri().toString();
+
+        if (selectedUris.contains(key)) {
+            selectedUris.remove(key);
+        } else {
+            selectedUris.add(key);
+        }
+
+        if (selectedUris.isEmpty()) {
+            selectionMode = false;
+        }
+
+        notifySelectionItemChanged(key);
+        notifySelectionChanged();
+    }
+
+    private void notifySelectionItemChanged(String key) {
+
+        for (int i = 0; i < photos.size(); i++) {
+
+            if (photos.get(i).getUri().toString().equals(key)) {
+                notifyItemChanged(i, PAYLOAD_SELECTION);
+                return;
+            }
+        }
+    }
+
+    public void selectAll() {
+
+        selectedUris.clear();
+
+        for (GalleryPhoto photo : photos) {
+            selectedUris.add(photo.getUri().toString());
+        }
+
+        selectionMode = !photos.isEmpty();
+
+        notifyItemRangeChanged(
+                0,
+                photos.size(),
+                PAYLOAD_SELECTION
+        );
+
+        notifySelectionChanged();
+    }
+
+    public void clearSelection() {
+
+        selectedUris.clear();
+        selectionMode = false;
+
+        notifyItemRangeChanged(
+                0,
+                photos.size(),
+                PAYLOAD_SELECTION
+        );
+
+        notifySelectionChanged();
+    }
+
+    public boolean isSelectionMode() {
+        return selectionMode;
+    }
+
+    public boolean isSelected(GalleryPhoto photo) {
+        return selectedUris.contains(photo.getUri().toString());
+    }
+
+    public int getSelectedCount() {
+        return selectedUris.size();
+    }
+
+    public List<GalleryPhoto> getSelectedPhotos() {
+
+        List<GalleryPhoto> selectedPhotos = new ArrayList<>();
+
+        for (GalleryPhoto photo : photos) {
+
+            if (selectedUris.contains(photo.getUri().toString())) {
+                selectedPhotos.add(photo);
+            }
+        }
+
+        return selectedPhotos;
+    }
+
+    private void notifySelectionChanged() {
+
+        if (selectionChangedListener != null) {
+            selectionChangedListener.onSelectionChanged(
+                    selectedUris.size()
+            );
+        }
     }
 
     private void loadThumbnail(
@@ -119,8 +314,6 @@ public class GalleryPhotoAdapter
                 );
 
             } catch (Exception firstError) {
-
-                // Fallback: decode a smaller version of the original image.
 
                 try (InputStream input =
                              contentResolver.openInputStream(uri)) {
@@ -196,7 +389,21 @@ public class GalleryPhotoAdapter
             photos.addAll(newPhotos);
         }
 
+        Set<String> availableUris = new HashSet<>();
+
+        for (GalleryPhoto photo : photos) {
+            availableUris.add(photo.getUri().toString());
+        }
+
+        selectedUris.retainAll(availableUris);
+
+        if (selectedUris.isEmpty()) {
+            selectionMode = false;
+        }
+
         notifyDataSetChanged();
+
+        notifySelectionChanged();
     }
 
     public List<GalleryPhoto> getPhotos() {
@@ -206,6 +413,10 @@ public class GalleryPhotoAdapter
     @Override
     public int getItemCount() {
         return photos.size();
+    }
+
+    public void shutdown() {
+        thumbnailExecutor.shutdown();
     }
 
     public static class PhotoViewHolder
