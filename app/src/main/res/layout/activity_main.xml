@@ -439,11 +439,12 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@color/lc_background"
-            app:itemIconTint="@color/lc_primary"
-            app:itemTextColor="@color/lc_text_secondary"
+            app:itemBackground="@drawable/nav_item_background"
+            app:itemIconTint="@color/nav_item_color"
+            app:itemTextColor="@color/nav_item_color"
             app:labelVisibilityMode="labeled"
             app:menu="@menu/bottom_navigation_menu"
-            app:elevation="0dp"/>
+            app:elevation="0dp" />
 
     </LinearLayout>
 

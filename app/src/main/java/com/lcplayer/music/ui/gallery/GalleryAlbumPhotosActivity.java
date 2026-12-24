@@ -2,13 +2,24 @@
 package com.lcplayer.music.ui.gallery;
 
 import android.Manifest;
+import android.app.PendingIntent;
+import android.content.Intent;
+import android.content.IntentSender;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.view.View;
+import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.IntentSenderRequest;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
@@ -35,6 +46,12 @@ public class GalleryAlbumPhotosActivity extends AppCompatActivity {
     private TextView txtAlbumTitle;
     private TextView txtPhotoCount;
     private TextView txtEmpty;
+    private TextView txtSelectedCount;
+
+    private LinearLayout selectionToolbar;
+    private Button btnSelectAll;
+    private Button btnDeleteSelected;
+    private Button btnCancelSelection;
 
     private GalleryPhotoAdapter adapter;
     private GalleryRepository repository;
@@ -45,16 +62,19 @@ public class GalleryAlbumPhotosActivity extends AppCompatActivity {
     private boolean activityDestroyed = false;
     private int loadOperationId = 0;
 
+    private ActivityResultLauncher<IntentSenderRequest>
+            trashRequestLauncher;
+
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
         setContentView(R.layout.activity_gallery_album_photos);
 
-        txtAlbumTitle = findViewById(R.id.txtAlbumTitle);
-        txtPhotoCount = findViewById(R.id.txtAlbumPhotoCount);
-        txtEmpty = findViewById(R.id.txtAlbumPhotosEmpty);
-        recyclerPhotos = findViewById(R.id.recyclerAlbumPhotos);
+        initializeViews();
+        initializeTrashLauncher();
+        initializeAdapter();
+        initializeBackHandling();
 
         String albumName = getIntent().getStringExtra(
                 EXTRA_ALBUM_NAME
@@ -72,18 +92,144 @@ public class GalleryAlbumPhotosActivity extends AppCompatActivity {
 
         repository = new GalleryRepository(this);
 
+        loadAlbumPhotos();
+    }
+
+    private void initializeViews() {
+        txtAlbumTitle = findViewById(R.id.txtAlbumTitle);
+        txtPhotoCount = findViewById(R.id.txtAlbumPhotoCount);
+        txtEmpty = findViewById(R.id.txtAlbumPhotosEmpty);
+
+        recyclerPhotos = findViewById(R.id.recyclerAlbumPhotos);
+
+        selectionToolbar = findViewById(
+                R.id.layoutAlbumSelectionToolbar
+        );
+
+        txtSelectedCount = findViewById(
+                R.id.txtAlbumSelectedCount
+        );
+
+        btnSelectAll = findViewById(
+                R.id.btnAlbumSelectAll
+        );
+
+        btnDeleteSelected = findViewById(
+                R.id.btnAlbumDeleteSelected
+        );
+
+        btnCancelSelection = findViewById(
+                R.id.btnAlbumCancelSelection
+        );
+
+        selectionToolbar.setVisibility(View.GONE);
+
+        btnSelectAll.setOnClickListener(v -> toggleSelectAll());
+
+        btnDeleteSelected.setOnClickListener(
+                v -> requestDeleteSelected()
+        );
+
+        btnCancelSelection.setOnClickListener(
+                v -> adapter.clearSelection()
+        );
+    }
+
+    private void initializeTrashLauncher() {
+        trashRequestLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartIntentSenderForResult(),
+                result -> {
+                    if (result.getResultCode() == RESULT_OK) {
+                        Toast.makeText(
+                                this,
+                                "Selected photos moved to Trash.",
+                                Toast.LENGTH_SHORT
+                        ).show();
+
+                        adapter.clearSelection();
+                        loadAlbumPhotos();
+                    } else {
+                        Toast.makeText(
+                                this,
+                                "Trash operation cancelled.",
+                                Toast.LENGTH_SHORT
+                        ).show();
+                    }
+                }
+        );
+    }
+
+    private void initializeAdapter() {
         adapter = new GalleryPhotoAdapter(
                 this,
                 (photo, position) -> openPhotoViewer(position)
         );
 
-        recyclerPhotos.setAdapter(adapter);
+        adapter.setOnSelectionChangedListener(
+                selectedCount -> updateSelectionToolbar(selectedCount)
+        );
 
-        loadAlbumPhotos();
+        recyclerPhotos.setAdapter(adapter);
+    }
+
+    private void initializeBackHandling() {
+        getOnBackPressedDispatcher().addCallback(
+                this,
+                new OnBackPressedCallback(true) {
+                    @Override
+                    public void handleOnBackPressed() {
+                        if (adapter != null
+                                && adapter.isSelectionMode()) {
+                            adapter.clearSelection();
+                        } else {
+                            setEnabled(false);
+                            getOnBackPressedDispatcher().onBackPressed();
+                        }
+                    }
+                }
+        );
+    }
+
+    private void updateSelectionToolbar(int selectedCount) {
+        boolean selectionActive = selectedCount > 0;
+
+        selectionToolbar.setVisibility(
+                selectionActive ? View.VISIBLE : View.GONE
+        );
+
+        txtSelectedCount.setText(
+                selectedCount + (selectedCount == 1
+                        ? " selected"
+                        : " selected")
+        );
+
+        btnDeleteSelected.setEnabled(selectedCount > 0);
+
+        boolean allSelected = !adapter.getPhotos().isEmpty()
+                && selectedCount == adapter.getPhotos().size();
+
+        btnSelectAll.setText(
+                allSelected ? "Clear all" : "Select all"
+        );
+    }
+
+    private void toggleSelectAll() {
+        if (adapter == null) {
+            return;
+        }
+
+        boolean allSelected = !adapter.getPhotos().isEmpty()
+                && adapter.getSelectedCount()
+                == adapter.getPhotos().size();
+
+        if (allSelected) {
+            adapter.clearSelection();
+        } else {
+            adapter.selectAll();
+        }
     }
 
     private boolean hasPhotoPermission() {
-
         boolean fullAccess = ContextCompat.checkSelfPermission(
                 this,
                 Manifest.permission.READ_MEDIA_IMAGES
@@ -99,7 +245,6 @@ public class GalleryAlbumPhotosActivity extends AppCompatActivity {
     }
 
     private void loadAlbumPhotos() {
-
         if (!hasPhotoPermission()) {
             Toast.makeText(
                     this,
@@ -126,12 +271,10 @@ public class GalleryAlbumPhotosActivity extends AppCompatActivity {
         txtEmpty.setVisibility(View.GONE);
 
         executor.execute(() -> {
-
             List<GalleryPhoto> photos =
                     repository.getPhotosByAlbumId(albumId);
 
             runOnUiThread(() -> {
-
                 if (activityDestroyed
                         || isFinishing()
                         || operationId != loadOperationId) {
@@ -163,8 +306,70 @@ public class GalleryAlbumPhotosActivity extends AppCompatActivity {
         });
     }
 
-    private void openPhotoViewer(int selectedPosition) {
+    private void requestDeleteSelected() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            Toast.makeText(
+                    this,
+                    "Trash is not supported on this Android version.",
+                    Toast.LENGTH_LONG
+            ).show();
+            return;
+        }
 
+        if (!hasPhotoPermission()) {
+            Toast.makeText(
+                    this,
+                    "Photo permission is required.",
+                    Toast.LENGTH_LONG
+            ).show();
+            return;
+        }
+
+        List<GalleryPhoto> selectedPhotos =
+                adapter.getSelectedPhotos();
+
+        if (selectedPhotos.isEmpty()) {
+            return;
+        }
+
+        ArrayList<Uri> selectedUris = new ArrayList<>();
+
+        for (GalleryPhoto photo : selectedPhotos) {
+            selectedUris.add(photo.getUri());
+        }
+
+        try {
+            PendingIntent pendingIntent =
+                    MediaStore.createTrashRequest(
+                            getContentResolver(),
+                            selectedUris,
+                            true
+                    );
+
+            IntentSenderRequest request =
+                    new IntentSenderRequest.Builder(
+                            pendingIntent.getIntentSender()
+                    ).build();
+
+            trashRequestLauncher.launch(request);
+
+        } catch (SecurityException e) {
+            Toast.makeText(
+                    this,
+                    "Unable to request permission to move these photos to Trash.",
+                    Toast.LENGTH_LONG
+            ).show();
+
+        } catch (Exception e) {
+            Toast.makeText(
+                    this,
+                    "Could not move selected photos to Trash.",
+                    Toast.LENGTH_LONG
+            ).show();
+        }
+    }
+
+    private void openPhotoViewer(int selectedPosition) {
         if (!hasPhotoPermission()) {
             finish();
             return;
@@ -185,7 +390,7 @@ public class GalleryAlbumPhotosActivity extends AppCompatActivity {
             photoNames.add(photo.getDisplayName());
         }
 
-        android.content.Intent intent = new android.content.Intent(
+        Intent intent = new Intent(
                 this,
                 PhotoViewerActivity.class
         );
@@ -221,7 +426,12 @@ public class GalleryAlbumPhotosActivity extends AppCompatActivity {
     protected void onDestroy() {
         activityDestroyed = true;
         loadOperationId++;
+
         executor.shutdownNow();
+
+        if (adapter != null) {
+            adapter.shutdown();
+        }
 
         super.onDestroy();
     }

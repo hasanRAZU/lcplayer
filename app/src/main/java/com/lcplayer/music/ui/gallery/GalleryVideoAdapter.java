@@ -19,7 +19,9 @@ import com.lcplayer.music.data.gallery.GalleryVideo;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -30,10 +32,19 @@ public class GalleryVideoAdapter
         void onVideoClick(GalleryVideo video, int position);
     }
 
+    public interface OnSelectionChangedListener {
+        void onSelectionChanged(int selectedCount);
+    }
+
+    private static final Object PAYLOAD_SELECTION = new Object();
+
     private final ContentResolver resolver;
     private final OnVideoClickListener listener;
 
+    private OnSelectionChangedListener selectionListener;
+
     private final List<GalleryVideo> videos = new ArrayList<>();
+    private final Set<String> selectedUris = new HashSet<>();
 
     private final ExecutorService thumbnailExecutor =
             Executors.newFixedThreadPool(3);
@@ -42,8 +53,24 @@ public class GalleryVideoAdapter
             ContentResolver resolver,
             OnVideoClickListener listener
     ) {
+        this(resolver, listener, null);
+    }
+
+    public GalleryVideoAdapter(
+            ContentResolver resolver,
+            OnVideoClickListener listener,
+            OnSelectionChangedListener selectionListener
+    ) {
         this.resolver = resolver;
         this.listener = listener;
+        this.selectionListener = selectionListener;
+    }
+
+    public void setOnSelectionChangedListener(
+            OnSelectionChangedListener listener
+    ) {
+        this.selectionListener = listener;
+        notifySelectionChanged();
     }
 
     @NonNull
@@ -52,13 +79,8 @@ public class GalleryVideoAdapter
             @NonNull ViewGroup parent,
             int viewType
     ) {
-
         View view = LayoutInflater.from(parent.getContext())
-                .inflate(
-                        R.layout.item_gallery_video,
-                        parent,
-                        false
-                );
+                .inflate(R.layout.item_gallery_video, parent, false);
 
         return new VideoViewHolder(view);
     }
@@ -68,11 +90,9 @@ public class GalleryVideoAdapter
             @NonNull VideoViewHolder holder,
             int position
     ) {
-
         GalleryVideo video = videos.get(position);
 
         holder.txtVideoName.setText(video.getDisplayName());
-
         holder.txtVideoDuration.setText(
                 formatDuration(video.getDuration())
         );
@@ -83,8 +103,9 @@ public class GalleryVideoAdapter
 
         holder.imgVideoThumbnail.setTag(video.getUri());
 
-        thumbnailExecutor.execute(() -> {
+        updateSelectionAppearance(holder, video);
 
+        thumbnailExecutor.execute(() -> {
             Bitmap bitmap = null;
 
             try {
@@ -101,7 +122,6 @@ public class GalleryVideoAdapter
             Bitmap result = bitmap;
 
             holder.imgVideoThumbnail.post(() -> {
-
                 if (result != null
                         && video.getUri().equals(
                         holder.imgVideoThumbnail.getTag()
@@ -111,23 +131,177 @@ public class GalleryVideoAdapter
             });
         });
 
-
-        holder.itemView.setOnClickListener(v -> {
-
-            if (listener != null) {
-                int adapterPosition = holder.getBindingAdapterPosition();
-
-                if (adapterPosition != RecyclerView.NO_POSITION
-                        && adapterPosition < videos.size()) {
-
-                    listener.onVideoClick(
-                            videos.get(adapterPosition),
-                            adapterPosition
-                    );
-                }
+        holder.itemView.setOnLongClickListener(v -> {
+            if (!isSelectionMode()) {
+                toggleSelection(video);
+                return true;
             }
+            return false;
         });
 
+        holder.itemView.setOnClickListener(v -> {
+            int adapterPosition = holder.getBindingAdapterPosition();
+
+            if (adapterPosition == RecyclerView.NO_POSITION
+                    || adapterPosition >= videos.size()) {
+                return;
+            }
+
+            GalleryVideo clickedVideo = videos.get(adapterPosition);
+
+            if (isSelectionMode()) {
+                toggleSelection(clickedVideo);
+            } else if (listener != null) {
+                listener.onVideoClick(clickedVideo, adapterPosition);
+            }
+        });
+    }
+
+    @Override
+    public void onBindViewHolder(
+            @NonNull VideoViewHolder holder,
+            int position,
+            @NonNull List<Object> payloads
+    ) {
+        if (!payloads.isEmpty()
+                && payloads.contains(PAYLOAD_SELECTION)) {
+            updateSelectionAppearance(holder, videos.get(position));
+            return;
+        }
+
+        super.onBindViewHolder(holder, position, payloads);
+    }
+
+    private void updateSelectionAppearance(
+            VideoViewHolder holder,
+            GalleryVideo video
+    ) {
+        boolean selected = isSelected(video);
+
+        holder.itemView.setBackgroundColor(
+                selected
+                        ? 0x333B82F6
+                        : android.graphics.Color.TRANSPARENT
+        );
+
+        holder.imgVideoThumbnail.setAlpha(selected ? 0.65f : 1.0f);
+    }
+
+    private String getKey(GalleryVideo video) {
+        return video.getUri().toString();
+    }
+
+    private void toggleSelection(GalleryVideo video) {
+        String key = getKey(video);
+
+        if (!selectedUris.add(key)) {
+            selectedUris.remove(key);
+        }
+
+        int position = findPosition(video);
+
+        if (position != RecyclerView.NO_POSITION) {
+            notifyItemChanged(position, PAYLOAD_SELECTION);
+        }
+
+        notifySelectionChanged();
+    }
+
+    private int findPosition(GalleryVideo video) {
+        String key = getKey(video);
+
+        for (int i = 0; i < videos.size(); i++) {
+            if (getKey(videos.get(i)).equals(key)) {
+                return i;
+            }
+        }
+
+        return RecyclerView.NO_POSITION;
+    }
+
+    public boolean isSelectionMode() {
+        return !selectedUris.isEmpty();
+    }
+
+    public boolean isSelected(GalleryVideo video) {
+        return selectedUris.contains(getKey(video));
+    }
+
+    public int getSelectedCount() {
+        return selectedUris.size();
+    }
+
+    public List<GalleryVideo> getSelectedVideos() {
+        List<GalleryVideo> result = new ArrayList<>();
+
+        for (GalleryVideo video : videos) {
+            if (isSelected(video)) {
+                result.add(video);
+            }
+        }
+
+        return result;
+    }
+
+    public void selectAll() {
+        selectedUris.clear();
+
+        for (GalleryVideo video : videos) {
+            selectedUris.add(getKey(video));
+        }
+
+        notifyItemRangeChanged(
+                0,
+                videos.size(),
+                PAYLOAD_SELECTION
+        );
+
+        notifySelectionChanged();
+    }
+
+    public void clearSelection() {
+        selectedUris.clear();
+
+        notifyItemRangeChanged(
+                0,
+                videos.size(),
+                PAYLOAD_SELECTION
+        );
+
+        notifySelectionChanged();
+    }
+
+    private void notifySelectionChanged() {
+        if (selectionListener != null) {
+            selectionListener.onSelectionChanged(selectedUris.size());
+        }
+    }
+
+    public List<GalleryVideo> getVideos() {
+        return new ArrayList<>(videos);
+    }
+
+    public void setVideos(List<GalleryVideo> newVideos) {
+        videos.clear();
+
+        if (newVideos != null) {
+            videos.addAll(newVideos);
+        }
+
+        Set<String> validUris = new HashSet<>();
+
+        for (GalleryVideo video : videos) {
+            validUris.add(getKey(video));
+        }
+
+        selectedUris.retainAll(validUris);
+
+        notifyDataSetChanged();
+        notifySelectionChanged();
+    }
+
+    public void shutdown() {
+        thumbnailExecutor.shutdownNow();
     }
 
     @Override
@@ -135,25 +309,7 @@ public class GalleryVideoAdapter
         return videos.size();
     }
 
-
-    public List<GalleryVideo> getVideos() {
-        return new ArrayList<>(videos);
-    }
-
-
-    public void setVideos(List<GalleryVideo> newVideos) {
-
-        videos.clear();
-
-        if (newVideos != null) {
-            videos.addAll(newVideos);
-        }
-
-        notifyDataSetChanged();
-    }
-
     private String formatDuration(long durationMs) {
-
         long totalSeconds = durationMs / 1000;
 
         long hours = totalSeconds / 3600;

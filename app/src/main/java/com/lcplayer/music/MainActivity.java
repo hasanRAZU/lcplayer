@@ -1,12 +1,17 @@
 
 package com.lcplayer.music;
 
+import android.Manifest;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
@@ -24,15 +29,18 @@ import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.card.MaterialCardView;
 import com.google.common.util.concurrent.ListenableFuture;
 
-import com.lcplayer.music.ui.download.DownloadActivity;
 import com.lcplayer.music.player.PlaybackService;
-import com.lcplayer.music.ui.drive.DriveActivity;
+import com.lcplayer.music.ui.download.DownloadActivity;
 import com.lcplayer.music.ui.favourites.FavouritesActivity;
 import com.lcplayer.music.ui.folders.FoldersActivity;
 import com.lcplayer.music.ui.gallery.GalleryActivity;
+import com.lcplayer.music.ui.gallery.VideoPlayerActivity;
 import com.lcplayer.music.ui.player.PlayerActivity;
 import com.lcplayer.music.ui.playlists.PlaylistActivity;
-import com.lcplayer.music.ui.download.DownloadActivity;
+import com.lcplayer.music.ui.drive.DriveActivity;
+
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ExecutionException;
 
 @UnstableApi
@@ -45,15 +53,14 @@ public class MainActivity extends AppCompatActivity {
     private TextView txtMiniPlayerArtist;
     private TextView btnMiniPlayerPlayPause;
 
+    private ActivityResultLauncher<String[]> startupPermissionLauncher;
 
     private final Player.Listener miniPlayerListener =
             new Player.Listener() {
-
                 @Override
                 public void onEvents(
                         @NonNull Player player,
                         @NonNull Player.Events events) {
-
                     updateMiniPlayer();
                 }
             };
@@ -61,6 +68,17 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // Register permission launcher before the Activity is started.
+        startupPermissionLauncher =
+                registerForActivityResult(
+                        new ActivityResultContracts.RequestMultiplePermissions(),
+                        result -> {
+                            // Permission denial never blocks the home screen.
+                            // Individual features can request their permissions
+                            // again when the user opens them.
+                        }
+                );
 
         WindowCompat.enableEdgeToEdge(getWindow());
 
@@ -70,6 +88,64 @@ public class MainActivity extends AppCompatActivity {
         setupHomeCards();
         setupBottomNavigation();
         setupMiniPlayer();
+
+        // Check and request missing permissions at app startup.
+        requestMissingStartupPermissions();
+    }
+
+    private void requestMissingStartupPermissions() {
+
+        List<String> missingPermissions = new ArrayList<>();
+
+        addPermissionIfMissing(
+                missingPermissions,
+                Manifest.permission.READ_MEDIA_AUDIO
+        );
+
+        addPermissionIfMissing(
+                missingPermissions,
+                Manifest.permission.READ_MEDIA_IMAGES
+        );
+
+        addPermissionIfMissing(
+                missingPermissions,
+                Manifest.permission.READ_MEDIA_VIDEO
+        );
+
+        if (Build.VERSION.SDK_INT >= 34) {
+            // Supports Android 14+ selected photo/video access.
+            // This accompanies the image/video permission request.
+            addPermissionIfMissing(
+                    missingPermissions,
+                    Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+            );
+        }
+
+        if (Build.VERSION.SDK_INT >= 33) {
+            addPermissionIfMissing(
+                    missingPermissions,
+                    Manifest.permission.POST_NOTIFICATIONS
+            );
+        }
+
+        if (!missingPermissions.isEmpty()) {
+            startupPermissionLauncher.launch(
+                    missingPermissions.toArray(new String[0])
+            );
+        }
+    }
+
+    private void addPermissionIfMissing(
+            List<String> permissions,
+            String permission) {
+
+        if (ContextCompat.checkSelfPermission(
+                this,
+                permission
+        ) != PackageManager.PERMISSION_GRANTED) {
+
+            permissions.add(permission);
+        }
     }
 
     @Override
@@ -135,9 +211,6 @@ public class MainActivity extends AppCompatActivity {
         drive.setOnClickListener(v -> openDrive());
     }
 
-
-
-
     private void setupBottomNavigation() {
 
         BottomNavigationView navigation =
@@ -154,25 +227,17 @@ public class MainActivity extends AppCompatActivity {
             }
 
             if (id == R.id.nav_gallery) {
-
-                startActivity(
-                        new Intent(this, GalleryActivity.class)
-                );
-
+                startActivity(new Intent(this, GalleryActivity.class));
                 return true;
             }
 
             if (id == R.id.nav_video_player) {
-                showComingSoon("Video Player");
-                return false;
+                startActivity(new Intent(this, VideoPlayerActivity.class));
+                return true;
             }
 
             if (id == R.id.nav_download) {
-
-                startActivity(
-                        new Intent(this, DownloadActivity.class)
-                );
-
+                startActivity(new Intent(this, DownloadActivity.class));
                 return true;
             }
 
@@ -184,9 +249,6 @@ public class MainActivity extends AppCompatActivity {
             return false;
         });
     }
-
-
-
 
     private void showComingSoon(String feature) {
 
@@ -223,10 +285,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void openFullPlayer() {
-
-        startActivity(
-                new Intent(this, PlayerActivity.class)
-        );
+        startActivity(new Intent(this, PlayerActivity.class));
     }
 
     private void toggleMiniPlayerPlayback() {
@@ -362,5 +421,17 @@ public class MainActivity extends AppCompatActivity {
         );
 
         btnMiniPlayerPlayPause.setText("▶");
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+
+        BottomNavigationView navigation =
+                findViewById(R.id.bottomNavigation);
+
+        if (navigation != null) {
+            navigation.setSelectedItemId(R.id.nav_home);
+        }
     }
 }
