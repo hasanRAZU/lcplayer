@@ -3,12 +3,14 @@ package com.lcplayer.music.ui.gallery;
 
 import android.content.ContentResolver;
 import android.graphics.Bitmap;
-import android.os.Build;
+import android.net.Uri;
+import android.os.CancellationSignal;
 import android.util.Size;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.ImageView;
 import android.widget.TextView;
 
@@ -18,33 +20,46 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.lcplayer.music.R;
 import com.lcplayer.music.data.gallery.GalleryTrashItem;
 
-import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public class GalleryTrashMediaAdapter
+public final class GalleryTrashMediaAdapter
         extends RecyclerView.Adapter<GalleryTrashMediaAdapter.MediaViewHolder> {
+
+    private static final String PAYLOAD_SELECTION = "payload_selection";
 
     public interface OnRecoverClickListener {
         void onRecoverClick(GalleryTrashItem item);
     }
 
-    private final ContentResolver resolver;
-    private final OnRecoverClickListener listener;
+    public interface OnSelectionChangedListener {
+        void onSelectionChanged(int selectedCount);
+    }
 
-    private final List<GalleryTrashItem> items = new ArrayList<>();
+    private final ContentResolver resolver;
+    private final OnRecoverClickListener recoverListener;
+    private final OnSelectionChangedListener selectionListener;
 
     private final ExecutorService thumbnailExecutor =
             Executors.newFixedThreadPool(3);
 
+    private final Set<String> selectedUris = new HashSet<>();
+    private final List<GalleryTrashItem> items = new ArrayList<>();
+
+    private boolean selectionMode = false;
+
     public GalleryTrashMediaAdapter(
             ContentResolver resolver,
-            OnRecoverClickListener listener
+            OnRecoverClickListener recoverListener,
+            OnSelectionChangedListener selectionListener
     ) {
         this.resolver = resolver;
-        this.listener = listener;
+        this.recoverListener = recoverListener;
+        this.selectionListener = selectionListener;
     }
 
     @NonNull
@@ -54,11 +69,7 @@ public class GalleryTrashMediaAdapter
             int viewType
     ) {
         View view = LayoutInflater.from(parent.getContext())
-                .inflate(
-                        R.layout.item_gallery_trash_media,
-                        parent,
-                        false
-                );
+                .inflate(R.layout.item_gallery_trash_media, parent, false);
 
         return new MediaViewHolder(view);
     }
@@ -68,70 +79,267 @@ public class GalleryTrashMediaAdapter
             @NonNull MediaViewHolder holder,
             int position
     ) {
+        bindItem(holder, position);
+    }
+
+    @Override
+    public void onBindViewHolder(
+            @NonNull MediaViewHolder holder,
+            int position,
+            @NonNull List<Object> payloads
+    ) {
+        if (!payloads.isEmpty()) {
+            updateSelectionUi(holder, items.get(position));
+        } else {
+            bindItem(holder, position);
+        }
+    }
+
+    private void bindItem(MediaViewHolder holder, int position) {
+
         GalleryTrashItem item = items.get(position);
 
         holder.txtName.setText(item.getDisplayName());
+        holder.txtType.setText(item.isVideo() ? "Video" : "Photo");
 
-        holder.txtType.setText(
-                item.isPhoto() ? "Photo" : "Video"
-        );
+        updateSelectionUi(holder, item);
 
-        holder.imgThumbnail.setImageResource(
-                item.isPhoto()
-                        ? android.R.drawable.ic_menu_gallery
-                        : android.R.drawable.ic_media_play
-        );
+        holder.checkBox.setOnCheckedChangeListener((buttonView, checked) -> {
+            String key = item.getUri().toString();
 
-        holder.imgThumbnail.setTag(item.getUri());
+            if (checked) {
+                selectedUris.add(key);
+            } else {
+                selectedUris.remove(key);
+            }
 
-        holder.btnRecover.setOnClickListener(v -> {
+            notifySelectionChanged();
+        });
+
+        holder.itemView.setOnClickListener(v -> {
+
             int currentPosition = holder.getBindingAdapterPosition();
 
-            if (currentPosition != RecyclerView.NO_POSITION
-                    && listener != null) {
-                listener.onRecoverClick(items.get(currentPosition));
+            if (currentPosition == RecyclerView.NO_POSITION) {
+                return;
+            }
+
+            if (selectionMode) {
+                toggleSelection(currentPosition);
             }
         });
 
+        holder.itemView.setOnLongClickListener(v -> {
+
+            int currentPosition = holder.getBindingAdapterPosition();
+
+            if (currentPosition == RecyclerView.NO_POSITION) {
+                return true;
+            }
+
+            GalleryTrashItem currentItem = items.get(currentPosition);
+
+            if (!selectionMode) {
+                selectionMode = true;
+                selectedUris.clear();
+            }
+
+            selectedUris.add(currentItem.getUri().toString());
+
+            refreshSelectionUi();
+            notifySelectionChanged();
+
+            return true;
+        });
+
+        holder.btnRecover.setOnClickListener(v -> {
+            if (recoverListener != null) {
+                recoverListener.onRecoverClick(item);
+            }
+        });
+
+        loadThumbnail(holder, item.getUri());
+    }
+
+    private void updateSelectionUi(
+            MediaViewHolder holder,
+            GalleryTrashItem item
+    ) {
+        String key = item.getUri().toString();
+
+        holder.checkBox.setOnCheckedChangeListener(null);
+
+        holder.checkBox.setVisibility(
+                selectionMode ? View.VISIBLE : View.GONE
+        );
+
+        holder.checkBox.setChecked(selectedUris.contains(key));
+
+        holder.checkBox.setOnCheckedChangeListener((buttonView, checked) -> {
+
+            if (checked) {
+                selectedUris.add(key);
+            } else {
+                selectedUris.remove(key);
+            }
+
+            notifySelectionChanged();
+        });
+    }
+
+    private void refreshSelectionUi() {
+        if (getItemCount() > 0) {
+            notifyItemRangeChanged(
+                    0,
+                    getItemCount(),
+                    PAYLOAD_SELECTION
+            );
+        }
+    }
+
+    private void loadThumbnail(
+            MediaViewHolder holder,
+            Uri uri
+    ) {
+        holder.thumbnail.setTag(uri);
+        holder.thumbnail.setImageDrawable(null);
+
         thumbnailExecutor.execute(() -> {
+
             Bitmap bitmap = null;
 
             try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    bitmap = resolver.loadThumbnail(
-                            item.getUri(),
-                            new Size(300, 300),
-                            null
-                    );
-                }
-            } catch (IOException | SecurityException ignored) {
+                bitmap = resolver.loadThumbnail(
+                        uri,
+                        new Size(160, 160),
+                        new CancellationSignal()
+                );
+            } catch (Exception ignored) {
             }
 
             Bitmap result = bitmap;
 
-            holder.imgThumbnail.post(() -> {
-                if (result != null
-                        && item.getUri().equals(
-                        holder.imgThumbnail.getTag()
-                )) {
-                    holder.imgThumbnail.setImageBitmap(result);
+            holder.thumbnail.post(() -> {
+
+                if (uri.equals(holder.thumbnail.getTag())) {
+                    if (result != null) {
+                        holder.thumbnail.setImageBitmap(result);
+                    }
                 }
             });
         });
     }
 
     public void setItems(List<GalleryTrashItem> newItems) {
+
         items.clear();
 
         if (newItems != null) {
             items.addAll(newItems);
         }
 
+        selectedUris.clear();
+        selectionMode = false;
+
         notifyDataSetChanged();
+        notifySelectionChanged();
     }
 
-    public List<GalleryTrashItem> getItems() {
-        return new ArrayList<>(items);
+    public void enterSelectionMode() {
+
+        if (selectionMode) {
+            return;
+        }
+
+        selectionMode = true;
+
+        refreshSelectionUi();
+        notifySelectionChanged();
+    }
+
+    public void exitSelectionMode() {
+
+        selectionMode = false;
+        selectedUris.clear();
+
+        refreshSelectionUi();
+        notifySelectionChanged();
+    }
+
+    public void toggleSelection(int position) {
+
+        if (position < 0 || position >= items.size()) {
+            return;
+        }
+
+        selectionMode = true;
+
+        String key = items.get(position).getUri().toString();
+
+        if (selectedUris.contains(key)) {
+            selectedUris.remove(key);
+        } else {
+            selectedUris.add(key);
+        }
+
+        refreshSelectionUi();
+        notifySelectionChanged();
+    }
+
+    public void selectAll() {
+
+        selectionMode = true;
+        selectedUris.clear();
+
+        for (GalleryTrashItem item : items) {
+            selectedUris.add(item.getUri().toString());
+        }
+
+        refreshSelectionUi();
+        notifySelectionChanged();
+    }
+
+    public void clearSelection() {
+
+        selectedUris.clear();
+
+        refreshSelectionUi();
+        notifySelectionChanged();
+    }
+
+    public boolean isAllSelected() {
+        return !items.isEmpty()
+                && selectedUris.size() == items.size();
+    }
+
+    public boolean isSelectionMode() {
+        return selectionMode;
+    }
+
+    public int getSelectedCount() {
+        return selectedUris.size();
+    }
+
+    public List<GalleryTrashItem> getSelectedItems() {
+
+        List<GalleryTrashItem> selected = new ArrayList<>();
+
+        for (GalleryTrashItem item : items) {
+            if (selectedUris.contains(item.getUri().toString())) {
+                selected.add(item);
+            }
+        }
+
+        return selected;
+    }
+
+    private void notifySelectionChanged() {
+
+        if (selectionListener != null) {
+            selectionListener.onSelectionChanged(
+                    selectedUris.size()
+            );
+        }
     }
 
     @Override
@@ -143,31 +351,22 @@ public class GalleryTrashMediaAdapter
         thumbnailExecutor.shutdownNow();
     }
 
-    static class MediaViewHolder extends RecyclerView.ViewHolder {
+    static final class MediaViewHolder extends RecyclerView.ViewHolder {
 
-        ImageView imgThumbnail;
-        TextView txtName;
-        TextView txtType;
-        Button btnRecover;
+        final ImageView thumbnail;
+        final TextView txtName;
+        final TextView txtType;
+        final Button btnRecover;
+        final CheckBox checkBox;
 
         MediaViewHolder(@NonNull View itemView) {
             super(itemView);
 
-            imgThumbnail = itemView.findViewById(
-                    R.id.imgTrashMediaThumbnail
-            );
-
-            txtName = itemView.findViewById(
-                    R.id.txtTrashMediaName
-            );
-
-            txtType = itemView.findViewById(
-                    R.id.txtTrashMediaType
-            );
-
-            btnRecover = itemView.findViewById(
-                    R.id.btnRecoverTrashMedia
-            );
+            thumbnail = itemView.findViewById(R.id.imgTrashMediaThumbnail);
+            txtName = itemView.findViewById(R.id.txtTrashMediaName);
+            txtType = itemView.findViewById(R.id.txtTrashMediaType);
+            btnRecover = itemView.findViewById(R.id.btnRecoverTrashMedia);
+            checkBox = itemView.findViewById(R.id.chkTrashMedia);
         }
     }
 }
