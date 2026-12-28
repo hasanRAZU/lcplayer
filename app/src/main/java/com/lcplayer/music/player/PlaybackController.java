@@ -4,10 +4,12 @@ package com.lcplayer.music.player;
 import android.content.ComponentName;
 import android.content.Context;
 
+import androidx.annotation.OptIn;
 import androidx.core.content.ContextCompat;
 
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
+import androidx.media3.common.util.UnstableApi;
 import androidx.media3.session.MediaController;
 import androidx.media3.session.SessionToken;
 
@@ -25,6 +27,7 @@ public class PlaybackController {
         void onError(Exception error);
     }
 
+    @OptIn(markerClass = UnstableApi.class)
     public static void playQueue(
             Context context,
             List<Song> songs,

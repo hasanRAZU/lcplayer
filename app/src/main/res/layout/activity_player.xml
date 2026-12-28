@@ -348,7 +348,7 @@
                 android:layout_marginTop="8dp"
                 android:layout_marginBottom="12dp"
                 android:padding="12dp"
-                android:text="No playback error captured"
+                android:text=""
                 android:textColor="@color/lc_text_secondary"
                 android:textSize="11sp"
                 android:textIsSelectable="true"

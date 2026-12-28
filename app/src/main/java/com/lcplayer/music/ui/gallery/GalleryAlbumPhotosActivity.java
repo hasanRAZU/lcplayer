@@ -3,6 +3,7 @@ package com.lcplayer.music.ui.gallery;
 
 import android.Manifest;
 import android.app.PendingIntent;
+import android.content.ClipData;
 import android.content.Intent;
 import android.content.IntentSender;
 import android.content.pm.PackageManager;
@@ -49,7 +50,9 @@ public class GalleryAlbumPhotosActivity extends AppCompatActivity {
     private TextView txtSelectedCount;
 
     private LinearLayout selectionToolbar;
+
     private Button btnSelectAll;
+    private Button btnShareSelected;
     private Button btnDeleteSelected;
     private Button btnCancelSelection;
 
@@ -114,6 +117,10 @@ public class GalleryAlbumPhotosActivity extends AppCompatActivity {
                 R.id.btnAlbumSelectAll
         );
 
+        btnShareSelected = findViewById(
+                R.id.btnAlbumShareSelected
+        );
+
         btnDeleteSelected = findViewById(
                 R.id.btnAlbumDeleteSelected
         );
@@ -124,7 +131,13 @@ public class GalleryAlbumPhotosActivity extends AppCompatActivity {
 
         selectionToolbar.setVisibility(View.GONE);
 
-        btnSelectAll.setOnClickListener(v -> toggleSelectAll());
+        btnSelectAll.setOnClickListener(
+                v -> toggleSelectAll()
+        );
+
+        btnShareSelected.setOnClickListener(
+                v -> shareSelectedPhotos()
+        );
 
         btnDeleteSelected.setOnClickListener(
                 v -> requestDeleteSelected()
@@ -148,6 +161,7 @@ public class GalleryAlbumPhotosActivity extends AppCompatActivity {
 
                         adapter.clearSelection();
                         loadAlbumPhotos();
+
                     } else {
                         Toast.makeText(
                                 this,
@@ -180,7 +194,9 @@ public class GalleryAlbumPhotosActivity extends AppCompatActivity {
                     public void handleOnBackPressed() {
                         if (adapter != null
                                 && adapter.isSelectionMode()) {
+
                             adapter.clearSelection();
+
                         } else {
                             setEnabled(false);
                             getOnBackPressedDispatcher().onBackPressed();
@@ -198,18 +214,17 @@ public class GalleryAlbumPhotosActivity extends AppCompatActivity {
         );
 
         txtSelectedCount.setText(
-                selectedCount + (selectedCount == 1
-                        ? " selected"
-                        : " selected")
+                selectedCount + " selected"
         );
 
         btnDeleteSelected.setEnabled(selectedCount > 0);
+        btnShareSelected.setEnabled(selectedCount > 0);
 
         boolean allSelected = !adapter.getPhotos().isEmpty()
                 && selectedCount == adapter.getPhotos().size();
 
         btnSelectAll.setText(
-                allSelected ? "Clear all" : "Select all"
+                allSelected ? "Clear all" : "All"
         );
     }
 
@@ -226,6 +241,90 @@ public class GalleryAlbumPhotosActivity extends AppCompatActivity {
             adapter.clearSelection();
         } else {
             adapter.selectAll();
+        }
+    }
+
+    // Share selected album photos.
+    private void shareSelectedPhotos() {
+        if (adapter == null || !hasPhotoPermission()) {
+            Toast.makeText(
+                    this,
+                    "Photo permission is required.",
+                    Toast.LENGTH_SHORT
+            ).show();
+            return;
+        }
+
+        List<GalleryPhoto> selectedPhotos =
+                adapter.getSelectedPhotos();
+
+        if (selectedPhotos.isEmpty()) {
+            return;
+        }
+
+        ArrayList<Uri> selectedUris = new ArrayList<>();
+
+        for (GalleryPhoto photo : selectedPhotos) {
+            if (photo.getUri() != null) {
+                selectedUris.add(photo.getUri());
+            }
+        }
+
+        if (selectedUris.isEmpty()) {
+            Toast.makeText(
+                    this,
+                    "No photos available to share.",
+                    Toast.LENGTH_SHORT
+            ).show();
+            return;
+        }
+
+        try {
+            Intent shareIntent = new Intent(
+                    Intent.ACTION_SEND_MULTIPLE
+            );
+
+            shareIntent.setType("image/*");
+
+            shareIntent.putParcelableArrayListExtra(
+                    Intent.EXTRA_STREAM,
+                    selectedUris
+            );
+
+            // Allow receiving apps to read every selected photo.
+            shareIntent.addFlags(
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+            );
+
+            // Add ClipData so URI permissions are granted
+            // consistently to receiving applications.
+            ClipData clipData = new ClipData(
+                    "Selected photos",
+                    new String[]{"image/*"},
+                    new ClipData.Item(selectedUris.get(0))
+            );
+
+            for (int i = 1; i < selectedUris.size(); i++) {
+                clipData.addItem(
+                        new ClipData.Item(selectedUris.get(i))
+                );
+            }
+
+            shareIntent.setClipData(clipData);
+
+            Intent chooser = Intent.createChooser(
+                    shareIntent,
+                    "Share selected photos"
+            );
+
+            startActivity(chooser);
+
+        } catch (Exception e) {
+            Toast.makeText(
+                    this,
+                    "Unable to share selected photos.",
+                    Toast.LENGTH_LONG
+            ).show();
         }
     }
 

@@ -91,6 +91,7 @@ public class GalleryActivity extends AppCompatActivity {
     private View galleryConfirmationPanel;
     private Button btnEnterGallery;
     private Button btnCancelGallery;
+    private Button btnRecoverSelectedTrash;
 
     private GalleryPhotoAdapter adapter;
     private GalleryRepository repository;
@@ -280,6 +281,7 @@ public class GalleryActivity extends AppCompatActivity {
         galleryConfirmationPanel = findViewById(R.id.galleryConfirmationPanel);
         btnEnterGallery = findViewById(R.id.btnEnterGallery);
         btnCancelGallery = findViewById(R.id.btnCancelGallery);
+        btnRecoverSelectedTrash = findViewById(R.id.btnRecoverSelectedTrash);
 
         // Never expose personal media before explicit confirmation.
         txtPhotoCount.setVisibility(View.GONE);
@@ -376,7 +378,7 @@ public class GalleryActivity extends AppCompatActivity {
     }
 
     private void setupTrashSelectionControls() {
-        btnSelectAllTrash.setOnClickListener(v -> {
+                btnSelectAllTrash.setOnClickListener(v -> {
             if (trashMediaAdapter == null) {
                 return;
             }
@@ -400,6 +402,11 @@ public class GalleryActivity extends AppCompatActivity {
         btnDeleteSelectedTrash.setOnClickListener(
                 v -> permanentlyDeleteSelectedTrashItems()
         );
+
+        btnRecoverSelectedTrash.setOnClickListener(v ->
+                recoverSelectedTrashItems()
+        );
+
     }
 
     private void updateTrashSelectionToolbar() {
@@ -431,12 +438,73 @@ public class GalleryActivity extends AppCompatActivity {
         );
 
         btnDeleteSelectedTrash.setEnabled(selectedCount > 0);
+        btnRecoverSelectedTrash.setEnabled(selectedCount > 0);
     }
 
     /**
      * Permanently deletes only the selected media from the currently opened
      * Trash folder. Android displays its own system confirmation request.
      */
+
+
+    private void recoverSelectedTrashItems() {
+        if (trashMediaAdapter == null || !galleryEntryConfirmed) {
+            return;
+        }
+
+        List<GalleryTrashItem> selectedItems =
+                trashMediaAdapter.getSelectedItems();
+
+        if (selectedItems.isEmpty()) {
+            Toast.makeText(
+                    this,
+                    "Please select media to recover",
+                    Toast.LENGTH_SHORT
+            ).show();
+            return;
+        }
+
+        ArrayList<Uri> selectedUris = new ArrayList<>();
+
+        for (GalleryTrashItem item : selectedItems) {
+            if (item != null && item.getUri() != null) {
+                selectedUris.add(item.getUri());
+            }
+        }
+
+        if (selectedUris.isEmpty()) {
+            return;
+        }
+
+        try {
+            PendingIntent pendingIntent =
+                    MediaStore.createTrashRequest(
+                            getContentResolver(),
+                            selectedUris,
+                            false
+                    );
+
+            IntentSenderRequest request =
+                    new IntentSenderRequest.Builder(
+                            pendingIntent.getIntentSender()
+                    ).build();
+
+            trashRestoreLauncher.launch(request);
+
+        } catch (Exception e) {
+            Log.e(
+                    "GalleryActivity",
+                    "Could not create bulk media restore request",
+                    e
+            );
+
+            Toast.makeText(
+                    this,
+                    "Unable to recover selected items",
+                    Toast.LENGTH_LONG
+            ).show();
+        }
+    }
     private void permanentlyDeleteSelectedTrashItems() {
         if (!galleryEntryConfirmed
                 || currentSection != SECTION_TRASH

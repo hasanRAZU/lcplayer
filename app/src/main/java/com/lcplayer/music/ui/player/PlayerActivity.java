@@ -46,6 +46,14 @@ import java.util.concurrent.ExecutionException;
 import androidx.activity.OnBackPressedCallback;
 
 import com.lcplayer.music.MainActivity;
+import android.content.ClipboardManager;
+import android.content.ClipData;
+
+import com.lcplayer.music.data.remote.drive.DrivePlaybackDiagnostics;
+import android.content.ClipboardManager;
+import android.content.ClipData;
+
+import com.lcplayer.music.data.remote.drive.DrivePlaybackDiagnostics;
 
 @UnstableApi
 public class PlayerActivity extends AppCompatActivity {
@@ -59,6 +67,8 @@ public class PlayerActivity extends AppCompatActivity {
     private TextView txtDuration;
 
     private TextView btnPlayPause;
+    private TextView txtPlaybackError;
+
 
     private LinearLayout btnShuffle;
     private LinearLayout btnRepeat;
@@ -217,11 +227,47 @@ public class PlayerActivity extends AppCompatActivity {
 
         txtSleepTimer = findViewById(R.id.txtSleepTimer);
         txtSleepTimerIcon = findViewById(R.id.txtSleepTimerIcon);
+        txtPlaybackError = findViewById(R.id.txtPlaybackError);
+
 
         seekBar = findViewById(R.id.seekPlayer);
     }
 
     private void setupControls() {
+
+        txtPlaybackError.setOnLongClickListener(v -> {
+            String report = DrivePlaybackDiagnostics.getLastReport(this);
+
+            if (report == null || report.trim().isEmpty()) {
+                Toast.makeText(
+                        this,
+                        "No playback error captured yet",
+                        Toast.LENGTH_SHORT
+                ).show();
+                return true;
+            }
+
+            android.content.ClipboardManager clipboard =
+                    (android.content.ClipboardManager)
+                            getSystemService(CLIPBOARD_SERVICE);
+
+            if (clipboard != null) {
+                clipboard.setPrimaryClip(
+                        android.content.ClipData.newPlainText(
+                                "LCPlayer Playback Error",
+                                report
+                        )
+                );
+
+                Toast.makeText(
+                        this,
+                        "Error details copied",
+                        Toast.LENGTH_SHORT
+                ).show();
+            }
+
+            return true;
+        });
 
         findViewById(R.id.btnBack).setOnClickListener(v ->
                 returnToMain()
@@ -382,6 +428,47 @@ public class PlayerActivity extends AppCompatActivity {
                     }
                 }
         );
+    }
+
+
+    private void copyPlaybackError() {
+
+        String report =
+                DrivePlaybackDiagnostics.getLastReport(this);
+
+        if (report == null || report.trim().isEmpty()) {
+            Toast.makeText(
+                    this,
+                    "No playback error has been captured yet",
+                    Toast.LENGTH_SHORT
+            ).show();
+            return;
+        }
+
+        ClipboardManager clipboard =
+                (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+
+        if (clipboard == null) {
+            Toast.makeText(
+                    this,
+                    "Clipboard unavailable",
+                    Toast.LENGTH_SHORT
+            ).show();
+            return;
+        }
+
+        ClipData clip = ClipData.newPlainText(
+                "LCPlayer Playback Error",
+                report
+        );
+
+        clipboard.setPrimaryClip(clip);
+
+        Toast.makeText(
+                this,
+                "Playback error copied. Paste it here.",
+                Toast.LENGTH_LONG
+        ).show();
     }
 
     private void showSleepTimerDialog() {

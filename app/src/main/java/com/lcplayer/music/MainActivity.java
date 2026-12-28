@@ -34,7 +34,7 @@ import com.lcplayer.music.ui.download.DownloadActivity;
 import com.lcplayer.music.ui.favourites.FavouritesActivity;
 import com.lcplayer.music.ui.folders.FoldersActivity;
 import com.lcplayer.music.ui.gallery.GalleryActivity;
-import com.lcplayer.music.ui.gallery.VideoPlayerActivity;
+import com.lcplayer.music.ui.gallery.videoplayer.VideoPlayerActivity;
 import com.lcplayer.music.ui.player.PlayerActivity;
 import com.lcplayer.music.ui.playlists.PlaylistActivity;
 import com.lcplayer.music.ui.drive.DriveActivity;
