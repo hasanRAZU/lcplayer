@@ -340,6 +340,20 @@
 
             </LinearLayout>
 
+            <!-- Playback diagnostic copy button -->
+            <TextView
+                android:id="@+id/txtPlaybackError"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="12dp"
+                android:padding="12dp"
+                android:text="No playback error captured"
+                android:textColor="@color/lc_text_secondary"
+                android:textSize="11sp"
+                android:textIsSelectable="true"
+                android:backgroundTint="@color/lc_surface_light" />
+
         </LinearLayout>
 
     </ScrollView>
